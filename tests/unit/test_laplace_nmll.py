@@ -33,8 +33,14 @@ class TestLaplaceNmll:
         result = laplace_nmll(mock_model)
 
         assert result == 5.0
-        mock_model.expression.fit.assert_called_once()
-        mock_model.expression.score.assert_called_once()
+        fit_args, fit_kwargs = mock_model.expression.fit.call_args
+        score_args, score_kwargs = mock_model.expression.score.call_args
+        np.testing.assert_array_equal(fit_args[0], X)
+        np.testing.assert_array_equal(fit_args[1], y.reshape(-1, 1))
+        assert fit_kwargs == {}
+        np.testing.assert_array_equal(score_args[0], X)
+        np.testing.assert_array_equal(score_args[1], y.reshape(-1, 1))
+        assert score_kwargs == {"kind": "laplace_nmll"}
 
     @pytest.mark.parametrize("opt_restarts", [1, 3, 5, 10])
     def test_number_of_restarts(self, sample_data, mock_model, opt_restarts):
@@ -66,7 +72,7 @@ class TestLaplaceNmll:
                 # Simulate optimizer changing constants after each fit
                 self.constants = (float(self._fit_count),) * 2
 
-            def score(self, X, y, metric=None):
+            def score(self, X, y, *, kind="r2"):
                 # Return scores: 10.0, 5.0, 30.0 — 3rd is best
                 return [10.0, 5.0, 30.0][self._fit_count - 1]
 

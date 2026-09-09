@@ -55,7 +55,7 @@ class LaplaceNmll:
 
     def __init__(self, X, y, opt_restarts=1, param_init_bounds=None):
         self._X = np.atleast_2d(np.asarray(X, dtype=float))
-        self._y = np.asarray(y, dtype=float).ravel()
+        self._y = np.asarray(y, dtype=float).reshape(-1, 1)
         self._opt_restarts = opt_restarts
         self._bounds = param_init_bounds if param_init_bounds is not None else [-5, 5]
 
@@ -76,7 +76,7 @@ class LaplaceNmll:
 
         # First attempt: fit with current (original) constants
         expr.fit(self._X, self._y)
-        best_nmll = expr.score(self._X, self._y, metric="laplace_nmll")
+        best_nmll = expr.score(self._X, self._y, kind="laplace_nmll")
         best_consts = expr.constants
 
         # Additional restarts with randomized constants
@@ -88,7 +88,7 @@ class LaplaceNmll:
                     np.random.uniform(lo, hi, size=n_consts)
                 )
             expr.fit(self._X, self._y)
-            trial_nmll = expr.score(self._X, self._y, metric="laplace_nmll")
+            trial_nmll = expr.score(self._X, self._y, kind="laplace_nmll")
             if trial_nmll > best_nmll:
                 best_nmll = trial_nmll
                 best_consts = expr.constants
