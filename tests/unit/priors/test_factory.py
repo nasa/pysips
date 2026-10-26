@@ -186,6 +186,37 @@ def test_build_prior_size_calibrated_bms_uses_composition_path(mocker):
     assert mock_size_cls.call_args.kwargs["base_prior"] is mock_bms_prior
 
 
+@pytest.mark.parametrize("base", ["uniform", "katz", "bms"])
+@pytest.mark.parametrize("histogram_type", [None, "empirical", "parametric"])
+def test_size_calibrated_histogram_selection(mocker, base, histogram_type):
+    histogram = {3: -1.0}
+    load_histogram = mocker.patch(
+        f"{FACTORY_MODULE}.load_corpus_histogram", return_value=histogram
+    )
+    mocker.patch(f"{FACTORY_MODULE}.load_z_k", return_value={3: 2.0})
+    mocker.patch(f"{FACTORY_MODULE}.load_katz_model", return_value=MagicMock())
+    mocker.patch(f"{FACTORY_MODULE}.KatzPrior", return_value=MagicMock())
+    mocker.patch(f"{FACTORY_MODULE}.load_bms_weights", return_value=({}, {}))
+    mocker.patch(f"{FACTORY_MODULE}.BMSPrior", return_value=MagicMock())
+    size_prior = mocker.patch(f"{FACTORY_MODULE}.SizeCalibratedPrior")
+    params = {"corpus": "benchmark"}
+    if histogram_type is not None:
+        params["histogram_type"] = histogram_type
+
+    build_prior(
+        f"size_calibrated_{base}",
+        params,
+        operators=["+", "*"],
+        x_dim=3,
+        bingo_config=_bingo_config(),
+    )
+
+    load_histogram.assert_called_once_with(
+        histogram_type=histogram_type or "parametric", corpus="benchmark"
+    )
+    assert size_prior.call_args.kwargs["corpus_log_hist"] is histogram
+
+
 def test_build_prior_custom_prior_passthrough():
     custom_prior = MagicMock()
     custom_prior.rvs = MagicMock()
@@ -207,6 +238,12 @@ def test_build_prior_custom_prior_passthrough():
     [
         ("invalid", None, "Unknown prior 'invalid'"),
         ("bms", {"n": 2}, "Unsupported prior_params"),
+        ("katz", {"histogram_type": "parametric"}, "Unsupported prior_params"),
+        (
+            "size_calibrated_katz",
+            {"histogram_type": "invalid"},
+            "histogram_type must be",
+        ),
         ("katz", {"fit_if_missing": "yes"}, "fit_if_missing must be a bool"),
         (
             "size_calibrated_katz",

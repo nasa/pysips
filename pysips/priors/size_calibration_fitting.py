@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 
 def _default_size_fn(agraph):
-    """Tree-based node count (consistent with Katz phrase extraction)."""
+    """Count tree occurrences, including repeated references to a DAG node."""
     return agraph.tree_complexity
 
 

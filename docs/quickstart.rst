@@ -94,6 +94,12 @@ Use ``prior`` and ``prior_params`` to select shipped Prior Resolution paths:
   ``"size_calibrated_bms"``: size-calibrated variants backed by shipped
   pre-built artifacts
 
+Size-calibrated priors use the parametric fit to the corpus size distribution
+by default. Set ``prior_params={"histogram_type": "empirical"}`` to use the
+empirical histogram instead. This selection is also available in the prebuilt
+histogram loaders. When changing the target distribution, use a new checkpoint
+path rather than resuming a checkpoint produced with the other target.
+
 For plain ``"katz"``, set ``prior_params={"fit_if_missing": True}`` to fit a
 missing Katz model from the requested corpus. Size-calibrated Katz remains
 strict-prebuilt only.

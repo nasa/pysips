@@ -53,6 +53,14 @@ class TestPrebuiltFileNaming:
 
 
 class TestLoadCorpusHistogram:
+    def test_defaults_to_parametric(self):
+        assert load_corpus_histogram() == load_corpus_histogram("parametric")
+        assert load_corpus_histogram() != load_corpus_histogram("empirical")
+
+    def test_invalid_histogram_type_raises(self):
+        with pytest.raises(ValueError, match="histogram_type must be"):
+            load_corpus_histogram("invalid")
+
     def test_loads_empirical(self):
         hist = load_corpus_histogram("empirical")
         assert isinstance(hist, dict)
@@ -107,6 +115,13 @@ class TestLoadZK:
 
 
 class TestLoadPrebuiltSizeCalibrated:
+    def test_defaults_to_parametric(self, mocker):
+        mocker.patch(
+            "pysips.priors.prebuilt_loader.load_z_k", return_value={3: 0.0}
+        )
+        hist, _ = load_prebuilt_size_calibrated("uniform", STANDARD_OPS_INT, 3)
+        assert hist == load_corpus_histogram("parametric")
+
     def test_loads_both(self):
         hist, z_k = load_prebuilt_size_calibrated("uniform", STANDARD_OPS_INT, 3)
         assert isinstance(hist, dict)

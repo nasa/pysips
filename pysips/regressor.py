@@ -301,6 +301,8 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
         - ``"floor_log_prob"`` (float): Log-probability assigned to
           expression sizes not covered by the corpus histogram.
           Default ``-inf``.
+        - ``"histogram_type"`` (str): Target size distribution,
+          ``"parametric"`` (default) or ``"empirical"``.
 
     show_progress_bar : bool, default=True
         Whether to display a progress bar during fitting. When False, the

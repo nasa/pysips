@@ -93,7 +93,7 @@ def _load_prebuilt_json(
 
 
 def load_corpus_histogram(
-    histogram_type: str = "empirical",
+    histogram_type: str = "parametric",
     corpus: str = STANDARD_CORPUS,
 ) -> Dict[int, float]:
     """Load a pre-built corpus histogram.
@@ -104,7 +104,7 @@ def load_corpus_histogram(
     Parameters
     ----------
     histogram_type : str
-        ``"empirical"`` or ``"parametric"``.
+        ``"parametric"`` (default) or ``"empirical"``.
     corpus : str
         Corpus name.
 
@@ -132,8 +132,10 @@ def load_corpus_histogram(
 
     if histogram_type == "parametric":
         raw = data["parametric"]["evaluated"]
-    else:
+    elif histogram_type == "empirical":
         raw = data["empirical"]
+    else:
+        raise ValueError("histogram_type must be 'empirical' or 'parametric'.")
 
     return {int(k): v for k, v in raw.items()}
 
@@ -220,7 +222,7 @@ def load_prebuilt_size_calibrated(
     artifact_family: str,
     canonical_operator_ids: list,
     resolved_x_dim: int,
-    histogram_type: str = "empirical",
+    histogram_type: str = "parametric",
     corpus: str = STANDARD_CORPUS,
 ) -> Tuple[Dict[int, float], Dict[int, float]]:
     """Load both corpus histogram and Z_k for a size-calibrated prior.
@@ -234,7 +236,7 @@ def load_prebuilt_size_calibrated(
     resolved_x_dim : int
         Number of input features (used for Z_k).
     histogram_type : str
-        ``"empirical"`` or ``"parametric"``.
+        ``"parametric"`` (default) or ``"empirical"``.
 
     Returns
     -------

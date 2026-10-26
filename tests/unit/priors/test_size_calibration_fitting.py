@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from bingo.expressions.agraph.pyagraph import (
+    AGraphExpression,
     ADDITION,
     CONSTANT,
     DIVISION,
@@ -101,6 +102,24 @@ class TestComputeSizeHistogram:
 
         np.testing.assert_almost_equal(exp(log_hist[1]), 0.75)
         np.testing.assert_almost_equal(exp(log_hist[3]), 0.25)
+
+    def test_repeated_terminal_occurrences_are_counted_separately(self):
+        """Expression size counts tree occurrences rather than stored DAG nodes."""
+        from pysips.priors.size_calibration_fitting import compute_size_histogram
+
+        expression = AGraphExpression(simplification="reduce")
+        expression.raw_command_array = np.array(
+            [
+                [VARIABLE, 0, 0],
+                [ADDITION, 0, 0],
+            ],
+            dtype=np.uint8,
+        )
+
+        _, counts = compute_size_histogram([expression])
+
+        assert expression.complexity == 2
+        assert counts == {3: 1}
 
     def test_empty_corpus_raises(self):
         """Empty corpus raises ValueError."""

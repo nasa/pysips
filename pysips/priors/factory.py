@@ -38,6 +38,7 @@ class PriorSpec:
     normalize: Optional[bool] = None
     fit_if_missing: Optional[bool] = None
     floor_log_prob: Optional[float] = None
+    histogram_type: str = "parametric"
 
 
 @dataclass(frozen=True)
@@ -135,7 +136,7 @@ def _normalize_builtin_prior(prior: str, params: Mapping[str, Any]) -> PriorSpec
         if not size_calibrated:
             allowed_keys.add("fit_if_missing")
     if size_calibrated:
-        allowed_keys.add("floor_log_prob")
+        allowed_keys |= {"floor_log_prob", "histogram_type"}
 
     unknown_keys = sorted(set(params) - allowed_keys)
     if unknown_keys:
@@ -146,6 +147,7 @@ def _normalize_builtin_prior(prior: str, params: Mapping[str, Any]) -> PriorSpec
     normalize = None
     fit_if_missing = None
     floor_log_prob = None
+    histogram_type = "parametric"
 
     if base_prior_key == "katz":
         n = _validate_positive_int(params.get("n", 2), "n")
@@ -164,6 +166,9 @@ def _normalize_builtin_prior(prior: str, params: Mapping[str, Any]) -> PriorSpec
 
     if size_calibrated:
         floor_log_prob = _validate_floor_log_prob(params.get("floor_log_prob", -inf))
+        histogram_type = params.get("histogram_type", "parametric")
+        if histogram_type not in ("empirical", "parametric"):
+            raise ValueError("histogram_type must be 'empirical' or 'parametric'.")
 
     return PriorSpec(
         base_prior_key=base_prior_key,
@@ -174,6 +179,7 @@ def _normalize_builtin_prior(prior: str, params: Mapping[str, Any]) -> PriorSpec
         normalize=normalize,
         fit_if_missing=fit_if_missing,
         floor_log_prob=floor_log_prob,
+        histogram_type=histogram_type,
     )
 
 
@@ -258,7 +264,9 @@ def _build_katz_prior(spec: PriorSpec, context: ResolutionContext, *, fit_if_mis
 
 
 def _build_size_calibrated_prior(spec: PriorSpec, context: ResolutionContext):
-    corpus_log_hist = load_corpus_histogram(corpus=spec.corpus)
+    corpus_log_hist = load_corpus_histogram(
+        histogram_type=spec.histogram_type, corpus=spec.corpus
+    )
     log_z_k = load_z_k(
         spec.artifact_family,
         list(context.canonical_operator_ids),
@@ -349,6 +357,7 @@ def _log_fields(
         "katz_normalize": spec.normalize if spec is not None else None,
         "katz_fit_if_missing": spec.fit_if_missing if spec is not None else None,
         "floor_log_prob": spec.floor_log_prob if spec is not None else None,
+        "histogram_type": spec.histogram_type if spec is not None else None,
         "custom_prior_class": None,
         "custom_prior_module": None,
         "failure_type": type(exc).__name__ if exc is not None else None,
