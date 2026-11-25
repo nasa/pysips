@@ -17,7 +17,11 @@ from bingo.expressions.agraph import AGraphExpression
 from bingo.expressions.agraph.evolvable import EvolvableExpression
 
 from .samplable_prior import SamplablePrior
-from .size_calibration_fitting import _default_size_fn
+
+
+def _default_size_fn(agraph: AGraphExpression) -> int:
+    """Count tree occurrences, including repeated references to a DAG node."""
+    return agraph.tree_complexity
 
 
 class SizeCalibratedPrior(SamplablePrior):

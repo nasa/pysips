@@ -5,7 +5,6 @@
     "size_measure": "tree_complexity",
     "n_expressions": 900,
     "provenance": {
-      "generator": "pysips_priors/size_calibration/production/generate_corpus_histogram.py",
       "source_sha256": "56b5d80b9594c7d708542753e73d9c665a91e77ab08460aa5092d02b2ca0aa49",
       "curated_at": "2026-11-25T17:50:59.502233+00:00"
     }

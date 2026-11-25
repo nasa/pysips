@@ -78,8 +78,6 @@
       "sha256": "8cbfa935e3081cbd45e34760da2d9f0cf3420aa2e58f9685415218f9c72e5ead"
     },
     "provenance": {
-      "generator": "pysips_priors/size_calibration/production/run_final_fit.sh",
-      "regeneration_script": "pysips_priors/size_calibration/production/final/regenerate_benchmark_x4.pbs",
       "full_artifact_sha256": "608a500a916fff2902365c9f5458eb53e62c5536bfa244266789c60213e8cf17",
       "dropped_metadata_fields": [
         "sampling_history",
@@ -87,8 +85,7 @@
         "tail_sample_size_history",
         "tail_cutoff_history"
       ],
-      "curated_at": "2026-11-25T17:50:59.502233+00:00",
-      "curation_script": "pysips_priors/size_calibration/archive/pysips_data_untracked_20261125/curate_release_artifacts.py"
+      "curated_at": "2026-11-25T17:50:59.502233+00:00"
     }
   },
   "log_z_k": {

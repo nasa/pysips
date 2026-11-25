@@ -140,16 +140,16 @@ Limitations:
 
 - Size-calibrated Katz tables were calibrated with ``n=2``; other ``n`` values
   raise an error.
-- ``fit_size_calibrated_prior()`` estimates Katz partition tables with the
-  shape-sampling plus exact-labeling estimator (exact enumeration for sizes
-  with few shapes); other samplable base priors use the Monte Carlo fallback
-  and the uniform base uses exact tree counts.
 - No BMS calibration is shipped, so ``"size_calibrated_bms"`` raises an error
-  unless you fit one with ``fit_size_calibrated_prior()``.
+  unless you generate and review one with ``pysips-fit-zk``.
 - Calibrations were fit with ``max_complexity=48`` (the regressor and prior default).
   Other values are allowed but may shift the realized size distribution.
 - Other corpora, operator sets, or input dimensions raise an error naming the
-  expected artifact; use ``fit_size_calibrated_prior()`` for custom setups.
+  expected artifact; use ``pysips-fit-zk`` for custom setups.
+
+The installed ``pysips-fit-zk`` CLI replaces the removed Python fitting API.
+See :doc:`fitting-priors` for preparing inputs, fitting a single configuration,
+optional diagnostics/plots, and reviewing artifacts before promotion.
 
 Accessing Results
 -----------------

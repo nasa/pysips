@@ -81,7 +81,8 @@ class CrossoverProposal:
     def __init__(self, gene_pool, seed=None, agraph_size=None):
         if agraph_size is None:
             raise ValueError("agraph_size is required")
-        self._crossover = AGraphCrossover(agraph_size, agraph_size)
+        random_kwargs = {} if seed is None else {"random_state": seed}
+        self._crossover = AGraphCrossover(agraph_size, agraph_size, **random_kwargs)
         self._gene_pool = gene_pool
         self._rng = np.random.default_rng(seed)
 

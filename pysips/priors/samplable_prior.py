@@ -180,7 +180,8 @@ class SamplablePrior(ABC):
             Number of samples to generate.
         random_state : int, optional
             Random seed for this sampling run. If None, uses the
-            instance's random_state. Default is None.
+            instance's random_state. The seed controls expression construction,
+            proposals, and SMC. Default is None.
 
         Returns
         -------
@@ -204,6 +205,7 @@ class SamplablePrior(ABC):
             )
 
         seed = random_state if random_state is not None else self.random_state
+        rng = np.random.default_rng(seed) if seed is not None else None
         bingo_config = BingoConstructionConfig(
             max_complexity=self.max_complexity,
             terminal_probability=self.terminal_probability,
@@ -221,13 +223,16 @@ class SamplablePrior(ABC):
         )
 
         # Create generator and proposal
-        generator = build_agraph_generator(self.x_dim, self.operators, bingo_config)
+        generator = build_agraph_generator(
+            self.x_dim, self.operators, bingo_config, random_state=rng
+        )
         prior = ImproperUniformPrior(generator)
         proposal = build_agraph_proposal(
             self.x_dim,
             self.operators,
             generator,
             bingo_config,
+            random_state=rng,
         )
 
         # Run SMC sampling with this prior's logpdf as the target

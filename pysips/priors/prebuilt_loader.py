@@ -99,7 +99,7 @@ def _load_prebuilt_json(
             f"No pre-built {kind} data for corpus={corpus!r}, "
             f"x_dim={x_dim}, operators={sorted(operator_ids or [])}. "
             f"Expected: {filename}. {shipped} Use "
-            f"fit_size_calibrated_prior() for other configurations."
+            f"pysips-fit-zk for other configurations."
         )
     with open(path, "r", encoding="utf-8") as file_handle:
         return json.load(file_handle)
@@ -226,13 +226,13 @@ def load_z_k(
             f"Operator mismatch: pre-built data uses operators "
             f"{loaded_operators} but the regressor has "
             f"{operator_ids}. Use "
-            f"fit_size_calibrated_prior() for custom operator sets."
+            f"pysips-fit-zk for custom operator sets."
         )
     if resolved_x_dim != loaded_x_dim:
         raise ValueError(
             f"x_dim mismatch: pre-built data uses x_dim="
             f"{loaded_x_dim} but Prior Resolution has x_dim="
-            f"{resolved_x_dim}. Use fit_size_calibrated_prior() "
+            f"{resolved_x_dim}. Use pysips-fit-zk "
             f"for custom x_dim values."
         )
     if base_prior_params is not None:
@@ -249,7 +249,7 @@ def load_z_k(
                 f"Base Prior settings mismatch: pre-built Z_k data was "
                 f"calibrated for {artifact_family!r} with {loaded_params} but "
                 f"Prior Resolution requested {requested_params}. Use "
-                f"fit_size_calibrated_prior() for other Base Prior settings."
+                f"pysips-fit-zk for other Base Prior settings."
             )
 
     return {int(k): v for k, v in data["log_z_k"].items()}

@@ -9,6 +9,24 @@ from pysips.random_choice_proposal import RandomChoiceProposal
 
 
 class TestBingoConstruction:
+    def test_shared_rng_reaches_generation_and_all_proposals(self, mocker):
+        import numpy as np
+
+        rng = np.random.default_rng(7)
+        component = mocker.patch("pysips.bingo_construction.ComponentGenerator")
+        generator_class = mocker.patch("pysips.bingo_construction.AGraphGenerator")
+        mutation = mocker.patch("pysips.bingo_construction.MutationProposal")
+        crossover = mocker.patch("pysips.bingo_construction.CrossoverProposal")
+        choice = mocker.patch("pysips.bingo_construction.RandomChoiceProposal")
+        config = BingoConstructionConfig(crossover_pool_size=1)
+        generator = build_agraph_generator(2, [15], config, random_state=rng)
+        build_agraph_proposal(2, [15], generator, config, random_state=rng)
+        assert component.call_args.kwargs["random_state"] is rng
+        assert generator_class.call_args.kwargs["random_state"] is rng
+        assert mutation.call_args.kwargs["seed"] is rng
+        assert crossover.call_args.kwargs["seed"] is rng
+        assert choice.call_args.kwargs["seed"] is rng
+
     def test_build_agraph_generator_uses_default_constant_probability(self, mocker):
         mock_component_generator = mocker.patch(
             "pysips.bingo_construction.ComponentGenerator", autospec=True

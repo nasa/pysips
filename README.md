@@ -132,16 +132,36 @@ Limitations:
 
 - Size-calibrated Katz tables were calibrated with `n=2`; other `n` values
   raise an error.
-- `fit_size_calibrated_prior()` estimates Katz partition tables with the
-  shape-sampling plus exact-labeling estimator (exact enumeration for sizes
-  with few shapes); other samplable base priors use the Monte Carlo fallback
-  and the uniform base uses exact tree counts.
 - No BMS calibration is shipped, so `size_calibrated_bms` raises an error
-  unless you fit one with `fit_size_calibrated_prior()`.
+  unless you generate and review one with `pysips-fit-zk`.
 - Calibrations were fit with `max_complexity=48` (the regressor and prior default).
   Other values are allowed but may shift the realized size distribution.
 - Other corpora, operator sets, or input dimensions raise an error naming the
-  expected artifact; use `fit_size_calibrated_prior()` for custom setups.
+  expected artifact; use `pysips-fit-zk` for custom setups.
+
+### Fitting Size-Calibrated Priors
+
+The installed `pysips-fit-zk` CLI replaces the removed
+`fit_size_calibrated_prior()` API and its analytical/hybrid/MC estimators.
+It fits one configuration using actual PySIPS SMC samples, pooling raw size
+counts from independent parallel runs before each head/linear-tail update.
+
+```bash
+pysips-fit-zk --base-prior uniform --corpus benchmark \
+  --operators '+,-,*,/,sin,cos' --x-dim 3 \
+  --sample-size 1000 --sample-splits 2 --n-iters 5 --random-state 0 \
+  --output-dir ./prior-fit-review --plots
+```
+
+This is a bounded usage example, not a production-quality fitting budget.
+Plotting requires `pip install 'pysips[fitting-plots]'`; omit `--plots` for no
+plotting dependency. `--diagnostics` saves fitting history without plots.
+Outputs never overwrite an existing run directory or write into shipped data.
+The cold start defaults to `log Z_k = 0` with zero head/tail slopes. Missing
+histograms are generated automatically from the named Corpus and saved only in
+the run directory; existing histograms are reused.
+See the [fitting guide](docs/fitting-priors.rst) for prepared inputs, artifact
+meaning, numerical controls, and the required review before promotion.
 
 ## Citation
 

@@ -10,6 +10,7 @@ Welcome to PySIPS documentation! PySIPS is a robust framework for discovering in
    :caption: User Guide
 
    quickstart
+   fitting-priors
    tutorial
 
 .. toctree::

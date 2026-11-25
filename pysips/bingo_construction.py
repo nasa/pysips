@@ -8,6 +8,7 @@ internal path.
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
+import numpy as np
 from bingo.expressions import ComponentGenerator, AGraphGenerator
 
 from .crossover_proposal import CrossoverProposal
@@ -46,15 +47,19 @@ def build_agraph_generator(
     x_dim: int,
     operators: Sequence[int],
     bingo_config: BingoConstructionConfig,
+    *,
+    random_state: int | np.random.Generator | None = None,
 ):
-    """Create a configured bingo AGraph generator."""
+    """Create a bingo generator, optionally sharing its construction RNG."""
     constant_probability = _resolve_constant_probability(
         x_dim, bingo_config.constant_probability
     )
+    random_kwargs = {} if random_state is None else {"random_state": random_state}
     component_generator = ComponentGenerator(
         input_x_dimension=x_dim,
         terminal_probability=bingo_config.terminal_probability,
         constant_probability=constant_probability,
+        **random_kwargs,
     )
     for operator in operators:
         component_generator.add_operator(operator)
@@ -63,6 +68,7 @@ def build_agraph_generator(
         bingo_config.max_complexity,
         bingo_config.max_complexity,
         component_generator,
+        **random_kwargs,
     )
 
 
@@ -73,11 +79,14 @@ def build_agraph_proposal(
     bingo_config: BingoConstructionConfig,
     *,
     default_crossover_pool_size: int = 50,
+    random_state: int | np.random.Generator | None = None,
 ):
-    """Create a combined mutation/crossover proposal operator."""
+    """Create mutation/crossover proposals, optionally sharing one RNG."""
+    # pylint: disable=too-many-arguments
     constant_probability = _resolve_constant_probability(
         x_dim, bingo_config.constant_probability
     )
+    seed_kwargs = {} if random_state is None else {"seed": random_state}
     mutation = MutationProposal(
         x_dim,
         operators=operators,
@@ -89,6 +98,7 @@ def build_agraph_proposal(
         prune_probability=bingo_config.prune_probability,
         fork_probability=bingo_config.fork_probability,
         repeat_mutation_probability=bingo_config.repeat_mutation_probability,
+        **seed_kwargs,
     )
 
     pool_size = bingo_config.crossover_pool_size
@@ -110,9 +120,11 @@ def build_agraph_proposal(
     crossover = CrossoverProposal(
         list(pool),
         agraph_size=bingo_config.max_complexity,
+        **seed_kwargs,
     )
     return RandomChoiceProposal(
         [mutation, crossover],
         [bingo_config.mutation_prob, bingo_config.crossover_prob],
         bingo_config.exclusive,
+        **seed_kwargs,
     )
