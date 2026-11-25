@@ -115,20 +115,12 @@ class TestLoadZK:
             load_z_k("katz", SHIPPED_OPS_INT, 2)
 
     def test_matching_katz_settings_accepted(self):
-        z_k = load_z_k(
-            "katz",
-            SHIPPED_OPS_INT,
-            3,
-            base_prior_params={"n": 2, "normalize": False},
-        )
+        z_k = load_z_k("katz", SHIPPED_OPS_INT, 3, base_prior_params={"n": 2})
         assert len(z_k) > 0
 
-    @pytest.mark.parametrize(
-        "params", [{"n": 3, "normalize": False}, {"n": 2, "normalize": True}]
-    )
-    def test_incompatible_katz_settings_rejected(self, params):
+    def test_incompatible_katz_order_rejected(self):
         with pytest.raises(ValueError, match="Base Prior settings mismatch"):
-            load_z_k("katz", SHIPPED_OPS_INT, 3, base_prior_params=params)
+            load_z_k("katz", SHIPPED_OPS_INT, 3, base_prior_params={"n": 3})
 
     def test_table_without_recorded_settings_rejected(self, tmp_path, mocker):
         mocker.patch("pysips.priors.prebuilt_loader._DATA_DIR", tmp_path)
@@ -137,7 +129,7 @@ class TestLoadZK:
             '"operators": [3, 5], "base_prior": "katz"}, "log_z_k": {"1": 0.0}}'
         )
         with pytest.raises(ValueError, match="does not record"):
-            load_z_k("katz", [3, 5], 3, base_prior_params={"n": 2, "normalize": False})
+            load_z_k("katz", [3, 5], 3, base_prior_params={"n": 2})
 
 
 class TestLoadPrebuiltSizeCalibrated:

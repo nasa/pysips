@@ -35,7 +35,6 @@ class PriorSpec:
     size_calibrated: bool
     corpus: str = "benchmark"
     n: Optional[int] = None
-    normalize: Optional[bool] = None
     fit_if_missing: Optional[bool] = None
     floor_log_prob: Optional[float] = None
     histogram_type: str = "parametric"
@@ -132,7 +131,7 @@ def _normalize_builtin_prior(prior: str, params: Mapping[str, Any]) -> PriorSpec
     base_prior_key = prior.removeprefix("size_calibrated_")
     allowed_keys = {"corpus"}
     if base_prior_key == "katz":
-        allowed_keys |= {"n", "normalize"}
+        allowed_keys.add("n")
         if not size_calibrated:
             allowed_keys.add("fit_if_missing")
     if size_calibrated:
@@ -144,14 +143,12 @@ def _normalize_builtin_prior(prior: str, params: Mapping[str, Any]) -> PriorSpec
 
     corpus = _validate_corpus(params.get("corpus", "benchmark"))
     n = None
-    normalize = None
     fit_if_missing = None
     floor_log_prob = None
     histogram_type = "parametric"
 
     if base_prior_key == "katz":
         n = _validate_positive_int(params.get("n", 2), "n")
-        normalize = _validate_bool(params.get("normalize", False), "normalize")
         if size_calibrated:
             if "fit_if_missing" in params:
                 raise ValueError(
@@ -176,7 +173,6 @@ def _normalize_builtin_prior(prior: str, params: Mapping[str, Any]) -> PriorSpec
         size_calibrated=size_calibrated,
         corpus=corpus,
         n=n,
-        normalize=normalize,
         fit_if_missing=fit_if_missing,
         floor_log_prob=floor_log_prob,
         histogram_type=histogram_type,
@@ -255,7 +251,6 @@ def _build_katz_prior(spec: PriorSpec, context: ResolutionContext, *, fit_if_mis
     )
     return KatzPrior(
         model,
-        normalize=bool(spec.normalize),
         operators=list(context.original_operators),
         x_dim=context.x_dim,
         **_samplable_prior_kwargs(context),
@@ -298,7 +293,7 @@ def _build_size_calibrated_prior(spec: PriorSpec, context: ResolutionContext):
 def _calibrated_base_prior_params(spec: PriorSpec) -> dict[str, Any]:
     """Base Prior scoring settings a Z_k table must have been calibrated with."""
     if spec.base_prior_key == "katz":
-        return {"n": spec.n, "normalize": spec.normalize}
+        return {"n": spec.n}
     return {}
 
 
@@ -362,7 +357,6 @@ def _log_fields(
         "canonical_operator_ids": list(context.canonical_operator_ids),
         "x_dim": context.x_dim,
         "katz_n": spec.n if spec is not None else None,
-        "katz_normalize": spec.normalize if spec is not None else None,
         "katz_fit_if_missing": spec.fit_if_missing if spec is not None else None,
         "floor_log_prob": spec.floor_log_prob if spec is not None else None,
         "histogram_type": spec.histogram_type if spec is not None else None,

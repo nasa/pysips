@@ -78,15 +78,12 @@ class TestSizeCalibratedKatz:
         assert reg.best_model_ is not None
 
 
-    @pytest.mark.parametrize(
-        "prior_params", [{"n": 3}, {"normalize": True}]
-    )
-    def test_incompatible_katz_settings_raise(self, toy_data, prior_params):
+    def test_incompatible_katz_settings_raise(self, toy_data):
         X, y = toy_data
         reg = PysipsRegressor(
             prior="size_calibrated_katz",
             operators=PREBUILT_OPERATORS,
-            prior_params=prior_params,
+            prior_params={"n": 3},
             random_state=0,
         )
         with pytest.raises(ValueError, match="Base Prior settings mismatch"):

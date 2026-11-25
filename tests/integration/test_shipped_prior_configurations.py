@@ -54,7 +54,6 @@ UNSUPPORTED_CONFIGURATIONS = [
     ("size_calibrated_uniform", {}, ["+", "*"], 3, FileNotFoundError),
     ("size_calibrated_katz", {}, BENCHMARK_OPERATORS, 2, FileNotFoundError),
     ("size_calibrated_katz", {"n": 3}, BENCHMARK_OPERATORS, 3, ValueError),
-    ("size_calibrated_katz", {"normalize": True}, BENCHMARK_OPERATORS, 3, ValueError),
     (
         "size_calibrated_uniform",
         {"corpus": "am_weighted_all"},

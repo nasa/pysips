@@ -69,8 +69,7 @@
       "generated_at": "2026-09-09T15:42:19.955089+00:00"
     },
     "base_prior_params": {
-      "n": 2,
-      "normalize": false
+      "n": 2
     },
     "base_prior_artifact": {
       "file": "default_katz_n2_am_weighted_all.json",

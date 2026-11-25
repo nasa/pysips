@@ -138,8 +138,12 @@ corpus, operator set, and input dimension (``X.shape[1]``) exactly:
 
 Limitations:
 
-- Size-calibrated Katz tables were calibrated with ``n=2`` and
-  ``normalize=False``; other Katz settings raise an error.
+- Size-calibrated Katz tables were calibrated with ``n=2``; other ``n`` values
+  raise an error.
+- ``fit_size_calibrated_prior()`` estimates Katz partition tables with the
+  shape-sampling plus exact-labeling estimator (exact enumeration for sizes
+  with few shapes); other samplable base priors use the Monte Carlo fallback
+  and the uniform base uses exact tree counts.
 - No BMS calibration is shipped, so ``"size_calibrated_bms"`` raises an error
   unless you fit one with ``fit_size_calibrated_prior()``.
 - Calibrations were fit with ``max_complexity=48`` (the regressor and prior default).

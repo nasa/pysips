@@ -174,9 +174,9 @@ def load_z_k(
     corpus : str
         Corpus name.
     base_prior_params : mapping, optional
-        Base Prior scoring settings (e.g. Katz ``n`` and ``normalize``)
-        the table must have been calibrated with. When given, the table's
-        recorded ``base_prior_params`` must match exactly.
+        Base Prior scoring settings (e.g. Katz ``n``) the table must have
+        been calibrated with. When given, the table's recorded
+        ``base_prior_params`` must match exactly.
 
     Returns
     -------

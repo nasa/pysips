@@ -169,16 +169,14 @@ def test_build_prior_size_calibrated_katz_requires_matching_calibration(mocker):
 
     build_prior(
         "size_calibrated_katz",
-        {"n": 3, "normalize": True},
+        {"n": 3},
         operators=["+", "*"],
         x_dim=3,
         bingo_config=_bingo_config(),
     )
 
-    assert mock_load_z_k.call_args.kwargs["base_prior_params"] == {
-        "n": 3,
-        "normalize": True,
-    }
+    assert mock_load_z_k.call_args.kwargs["base_prior_params"] == {"n": 3}
+
 
 
 def test_build_prior_size_calibrated_bms_uses_composition_path(mocker):

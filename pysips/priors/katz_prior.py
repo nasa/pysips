@@ -106,7 +106,8 @@ class KatzPrior(SamplablePrior):
 
     Scores expressions via the product of conditional probabilities
     produced by two Katz back-off models (for left/only children and
-    for right-given-left children). See
+    for right-given-left children), i.e. the log-probability is the
+    sum of phrase log-probabilities. See
     :mod:`pysips.priors.katz_backoff` for the probability model.
 
     Parameters
@@ -115,12 +116,6 @@ class KatzPrior(SamplablePrior):
         Fitted pair of Katz models. Use
         :func:`~pysips.priors.katz_fitting.fit_katz_prior` or
         :func:`load_katz_model` to obtain one.
-    normalize : bool, optional
-        If ``True``, divide the total log-probability by the number
-        of phrases (left + right), yielding a per-phrase mean
-        log-probability (cross-entropy).  This is the standard
-        length normalization for n-gram models and prevents bias
-        toward shorter expressions.  Default is ``False``.
     operators : list of int, optional
         Operator IDs to use for generation during SMC sampling. If
         ``None``, derived from the union of both models' vocabularies
@@ -140,7 +135,6 @@ class KatzPrior(SamplablePrior):
     def __init__(
         self,
         model: KatzBackoffTreeModel,
-        normalize: bool = False,
         operators: Optional[List[int]] = None,
         x_dim: Optional[int] = None,
         num_mcmc_samples: int = 5,
@@ -165,7 +159,6 @@ class KatzPrior(SamplablePrior):
         exclusive: bool = True,
     ):
         self.model = model
-        self._normalize = normalize
 
         if operators is None:
             vocab = list(
@@ -212,13 +205,9 @@ class KatzPrior(SamplablePrior):
         if isinstance(agraph, EvolvableExpression):
             agraph = agraph.expression
         left_phrases, right_phrases = extract_phrases(agraph, self.model.n)
-        total = self.model.log_prob_phrases(left_phrases, right_phrases)
-        if self._normalize:
-            n_phrases = len(left_phrases) + len(right_phrases)
-            if n_phrases == 0:
-                return 0.0
-            return total / n_phrases
-        return total
+        return self.model.log_prob_phrases(left_phrases, right_phrases)
+
+
 def load_katz_model(
     n: int = 2, corpus: str = "benchmark", fit_if_missing: bool = True
 ) -> KatzBackoffTreeModel:

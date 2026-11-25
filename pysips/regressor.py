@@ -280,10 +280,6 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
           ``"wikipedia"``, ``"feynman"``, ``"benchmark"``.
           Default ``"benchmark"``.
         - ``"n"`` (int): N-gram order. Default ``2``.
-        - ``"normalize"`` (bool): If ``True``, divide the total
-          log-probability by the number of phrases, yielding a
-          per-phrase mean log-probability (cross-entropy).
-          Default ``False``.
         - ``"fit_if_missing"`` (bool): If ``True``, fit a Katz model
           from the requested corpus when no pre-fit is available.
           Default ``False``.
