@@ -9,7 +9,7 @@ import pytest
 
 from pysips.regressor import PysipsRegressor
 
-PREBUILT_OPERATORS = ["+", "-", "*", "/", "sin", "cos"]
+PREBUILT_OPERATORS = ["+", "-", "*", "/", "sqrt", "exp", "log", "sin", "cos", "tanh"]
 SHORTCUT_TEST_MAX_EQUATION_EVALS = 25
 
 
@@ -78,21 +78,33 @@ class TestSizeCalibratedKatz:
         assert reg.best_model_ is not None
 
 
+    @pytest.mark.parametrize(
+        "prior_params", [{"n": 3}, {"normalize": True}]
+    )
+    def test_incompatible_katz_settings_raise(self, toy_data, prior_params):
+        X, y = toy_data
+        reg = PysipsRegressor(
+            prior="size_calibrated_katz",
+            operators=PREBUILT_OPERATORS,
+            prior_params=prior_params,
+            random_state=0,
+        )
+        with pytest.raises(ValueError, match="Base Prior settings mismatch"):
+            reg.fit(X, y)
+
+
 class TestSizeCalibratedBMS:
     """Tests for prior='size_calibrated_bms'."""
 
-    def test_end_to_end_fit(self, toy_data):
+    def test_no_shipped_calibration_raises(self, toy_data):
         X, y = toy_data
         reg = PysipsRegressor(
             prior="size_calibrated_bms",
             operators=PREBUILT_OPERATORS,
-            num_particles=5,
-            max_equation_evals=SHORTCUT_TEST_MAX_EQUATION_EVALS,
             random_state=0,
-            show_progress_bar=False,
         )
-        reg.fit(X, y)
-        assert reg.best_model_ is not None
+        with pytest.raises(FileNotFoundError, match="No Z_k tables are shipped"):
+            reg.fit(X, y)
 
 
 class TestFloorLogProbOverride:

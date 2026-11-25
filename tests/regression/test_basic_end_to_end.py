@@ -159,6 +159,7 @@ def test_basic_end_to_end_bms_prior(likelihood, proposal, test_data, config):
         weights={2: 1.0, 4: 0.5},
         squared_weights={2: 1.0, 4: 0.25},
         x_dim=X.shape[1],
+        max_complexity=config["max_complexity"],
     )
     models, likelihoods, phis = sample(
         likelihood,

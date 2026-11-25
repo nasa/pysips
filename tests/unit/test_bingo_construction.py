@@ -28,7 +28,7 @@ class TestBingoConstruction:
         component_instance = mock_component_generator.return_value
         assert component_instance.add_operator.call_args_list[0].args == ("+",)
         assert component_instance.add_operator.call_args_list[1].args == ("*",)
-        mock_agraph_generator.assert_called_once_with(24, 24, component_instance)
+        mock_agraph_generator.assert_called_once_with(48, 48, component_instance)
 
     def test_returns_random_choice_proposal(self):
         config = BingoConstructionConfig()

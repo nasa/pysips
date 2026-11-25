@@ -130,7 +130,9 @@ def test_build_prior_size_calibrated_uniform_uses_canonical_ids(mocker):
     )
 
     assert prior is mock_size_calibrated
-    mock_load_z_k.assert_called_once_with("uniform", [3, 5], 3, corpus="benchmark")
+    mock_load_z_k.assert_called_once_with(
+        "uniform", [3, 5], 3, corpus="benchmark", base_prior_params={}
+    )
     assert mock_size_cls.call_args.kwargs["base_prior"] is None
     assert mock_size_cls.call_args.kwargs["floor_log_prob"] == -100.0
     assert mock_size_cls.call_args.kwargs["num_mcmc_samples"] == 9
@@ -158,6 +160,27 @@ def test_build_prior_size_calibrated_katz_forces_strict_prebuilt(mocker):
     mock_load.assert_called_once_with(n=2, corpus="benchmark", fit_if_missing=False)
 
 
+def test_build_prior_size_calibrated_katz_requires_matching_calibration(mocker):
+    mocker.patch(f"{FACTORY_MODULE}.load_corpus_histogram", return_value={3: -1.0})
+    mock_load_z_k = mocker.patch(f"{FACTORY_MODULE}.load_z_k", return_value={3: 2.0})
+    mocker.patch(f"{FACTORY_MODULE}.load_katz_model", return_value=MagicMock())
+    mocker.patch(f"{FACTORY_MODULE}.KatzPrior", return_value=MagicMock())
+    mocker.patch(f"{FACTORY_MODULE}.SizeCalibratedPrior", return_value=MagicMock())
+
+    build_prior(
+        "size_calibrated_katz",
+        {"n": 3, "normalize": True},
+        operators=["+", "*"],
+        x_dim=3,
+        bingo_config=_bingo_config(),
+    )
+
+    assert mock_load_z_k.call_args.kwargs["base_prior_params"] == {
+        "n": 3,
+        "normalize": True,
+    }
+
+
 def test_build_prior_size_calibrated_bms_uses_composition_path(mocker):
     mocker.patch(f"{FACTORY_MODULE}.load_corpus_histogram", return_value={3: -1.0})
     mock_load_z_k = mocker.patch(f"{FACTORY_MODULE}.load_z_k", return_value={3: 2.0})
@@ -181,7 +204,7 @@ def test_build_prior_size_calibrated_bms_uses_composition_path(mocker):
 
     assert prior is mock_size_calibrated
     mock_load_z_k.assert_called_once_with(
-        "bms", [3, 4, 5, 6, 15, 16], 3, corpus="benchmark"
+        "bms", [3, 4, 5, 6, 15, 16], 3, corpus="benchmark", base_prior_params={}
     )
     assert mock_size_cls.call_args.kwargs["base_prior"] is mock_bms_prior
 

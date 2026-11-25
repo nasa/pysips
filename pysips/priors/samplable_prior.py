@@ -105,7 +105,7 @@ class SamplablePrior(ABC):
                 "Please choose one constraint method."
             )
 
-        self.max_complexity = kwargs.pop("max_complexity", 24)
+        self.max_complexity = kwargs.pop("max_complexity", 48)
         self.terminal_probability = kwargs.pop("terminal_probability", 0.1)
         self.constant_probability = kwargs.pop("constant_probability", None)
         self.command_probability = kwargs.pop("command_probability", 0.2)

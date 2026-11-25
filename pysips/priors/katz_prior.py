@@ -150,7 +150,7 @@ class KatzPrior(SamplablePrior):
         checkpoint_file: Optional[str] = None,
         random_state: Optional[int] = None,
         multiprocess: bool = False,
-        max_complexity: int = 24,
+        max_complexity: int = 48,
         terminal_probability: float = 0.1,
         constant_probability: Optional[float] = None,
         command_probability: float = 0.2,

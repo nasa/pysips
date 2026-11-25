@@ -19,7 +19,7 @@ from .random_choice_proposal import RandomChoiceProposal
 class BingoConstructionConfig:
     """Immutable bingo expression-generation and proposal settings."""
 
-    max_complexity: int = 24
+    max_complexity: int = 48
     terminal_probability: float = 0.1
     constant_probability: Optional[float] = None
     command_probability: float = 0.2

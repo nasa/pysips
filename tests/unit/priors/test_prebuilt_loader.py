@@ -12,7 +12,8 @@ from pysips.priors.prebuilt_loader import (
 )
 
 STANDARD_OPS_INT = [3, 4, 5, 6]
-EXTENDED_OPS_INT = [3, 4, 5, 6, 15, 16]
+SHIPPED_OPS_INT = [3, 4, 5, 6, 11, 13, 14, 15, 16, 23]
+AM_OPS_INT = [3, 4, 5, 6, 7, 11, 12, 13, 14]
 
 
 class TestKatzModelPath:
@@ -79,21 +80,23 @@ class TestLoadCorpusHistogram:
 
 
 class TestLoadZK:
-    def test_loads_uniform(self):
-        z_k = load_z_k("uniform", STANDARD_OPS_INT, 3)
+    @pytest.mark.parametrize("x_dim", [3, 4, 5])
+    @pytest.mark.parametrize("family", ["uniform", "katz"])
+    def test_loads_shipped_benchmark_tables(self, family, x_dim):
+        z_k = load_z_k(family, SHIPPED_OPS_INT, x_dim)
         assert isinstance(z_k, dict)
         assert all(isinstance(k, int) for k in z_k)
         assert len(z_k) > 0
 
-    def test_loads_katz(self):
-        z_k = load_z_k("katz", STANDARD_OPS_INT, 3)
-        assert isinstance(z_k, dict)
+    def test_loads_shipped_am_weighted_all_katz_table(self):
+        z_k = load_z_k("katz", AM_OPS_INT, 4, corpus="am_weighted_all")
         assert len(z_k) > 0
 
-    def test_loads_bms(self):
-        z_k = load_z_k("bms", EXTENDED_OPS_INT, 3)
-        assert isinstance(z_k, dict)
-        assert len(z_k) > 0
+    def test_no_shipped_bms_tables(self):
+        with pytest.raises(
+            FileNotFoundError, match="No Z_k tables are shipped for base prior 'bms'"
+        ):
+            load_z_k("bms", SHIPPED_OPS_INT, 3)
 
     def test_unknown_base_prior(self):
         with pytest.raises(KeyError, match="No pre-built Z_k"):
@@ -104,14 +107,37 @@ class TestLoadZK:
             load_z_k("katz", ["+", "*"], 3)
 
     def test_operator_mismatch(self):
-        with pytest.raises(FileNotFoundError):
-            # No prebuilt Z_k for this operator subset.
+        with pytest.raises(FileNotFoundError, match="Shipped 'katz' Z_k tables"):
             load_z_k("katz", [3, 5], 3)
 
     def test_x_dim_mismatch(self):
         with pytest.raises(FileNotFoundError):
-            # No prebuilt Z_k for x_dim=2 with the standard operator set.
-            load_z_k("katz", STANDARD_OPS_INT, 2)
+            load_z_k("katz", SHIPPED_OPS_INT, 2)
+
+    def test_matching_katz_settings_accepted(self):
+        z_k = load_z_k(
+            "katz",
+            SHIPPED_OPS_INT,
+            3,
+            base_prior_params={"n": 2, "normalize": False},
+        )
+        assert len(z_k) > 0
+
+    @pytest.mark.parametrize(
+        "params", [{"n": 3, "normalize": False}, {"n": 2, "normalize": True}]
+    )
+    def test_incompatible_katz_settings_rejected(self, params):
+        with pytest.raises(ValueError, match="Base Prior settings mismatch"):
+            load_z_k("katz", SHIPPED_OPS_INT, 3, base_prior_params=params)
+
+    def test_table_without_recorded_settings_rejected(self, tmp_path, mocker):
+        mocker.patch("pysips.priors.prebuilt_loader._DATA_DIR", tmp_path)
+        (tmp_path / "z_k_katz_benchmark_x3_ops3-5.json").write_text(
+            '{"metadata": {"corpus": "benchmark", "x_dim": 3, '
+            '"operators": [3, 5], "base_prior": "katz"}, "log_z_k": {"1": 0.0}}'
+        )
+        with pytest.raises(ValueError, match="does not record"):
+            load_z_k("katz", [3, 5], 3, base_prior_params={"n": 2, "normalize": False})
 
 
 class TestLoadPrebuiltSizeCalibrated:
@@ -119,11 +145,11 @@ class TestLoadPrebuiltSizeCalibrated:
         mocker.patch(
             "pysips.priors.prebuilt_loader.load_z_k", return_value={3: 0.0}
         )
-        hist, _ = load_prebuilt_size_calibrated("uniform", STANDARD_OPS_INT, 3)
+        hist, _ = load_prebuilt_size_calibrated("uniform", SHIPPED_OPS_INT, 3)
         assert hist == load_corpus_histogram("parametric")
 
     def test_loads_both(self):
-        hist, z_k = load_prebuilt_size_calibrated("uniform", STANDARD_OPS_INT, 3)
+        hist, z_k = load_prebuilt_size_calibrated("uniform", SHIPPED_OPS_INT, 3)
         assert isinstance(hist, dict)
         assert isinstance(z_k, dict)
         assert len(hist) > 0

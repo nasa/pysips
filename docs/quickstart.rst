@@ -104,6 +104,49 @@ For plain ``"katz"``, set ``prior_params={"fit_if_missing": True}`` to fit a
 missing Katz model from the requested corpus. Size-calibrated Katz remains
 strict-prebuilt only.
 
+Shipped configurations
+~~~~~~~~~~~~~~~~~~~~~~
+
+Plain ``"bms"`` works with corpora ``"benchmark"`` and ``"wikipedia"``.
+Plain ``"katz"`` works with ``"benchmark"`` (``n`` = 2, 3), ``"wikipedia"``
+(``n`` = 1, 2, 3), ``"all_unique"`` (``n`` = 2, 3), and
+``"am_weighted_all"`` (``n`` = 2). Plain priors accept any operators and
+input dimension.
+
+Size-calibrated priors need a calibration table that matches the requested
+corpus, operator set, and input dimension (``X.shape[1]``) exactly:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Prior
+     - Corpus
+     - Operators
+     - Input dims
+   * - ``"size_calibrated_uniform"``
+     - ``"benchmark"``
+     - ``+ - * / sqrt exp log sin cos tanh``
+     - 3, 4, 5
+   * - ``"size_calibrated_katz"``
+     - ``"benchmark"``
+     - ``+ - * / sqrt exp log sin cos tanh``
+     - 3, 4, 5
+   * - ``"size_calibrated_katz"``
+     - ``"am_weighted_all"``
+     - ``+ - * / pow sqrt | exp log``
+     - 4
+
+Limitations:
+
+- Size-calibrated Katz tables were calibrated with ``n=2`` and
+  ``normalize=False``; other Katz settings raise an error.
+- No BMS calibration is shipped, so ``"size_calibrated_bms"`` raises an error
+  unless you fit one with ``fit_size_calibrated_prior()``.
+- Calibrations were fit with ``max_complexity=48`` (the regressor and prior default).
+  Other values are allowed but may shift the realized size distribution.
+- Other corpora, operator sets, or input dimensions raise an error naming the
+  expected artifact; use ``fit_size_calibrated_prior()`` for custom setups.
+
 Accessing Results
 -----------------
 

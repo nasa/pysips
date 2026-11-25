@@ -6,7 +6,7 @@ Loads and validates corpus histogram and Z_k JSON files shipped in
 
 import json
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 _DATA_DIR = Path(__file__).parent / "data"
 
@@ -79,14 +79,27 @@ def _load_prebuilt_json(
     path = _DATA_DIR / filename
     if not path.exists():
         if kind == "histogram":
+            available = sorted(
+                p.name.removeprefix("corpus_histogram_").removesuffix(".json")
+                for p in _DATA_DIR.glob("corpus_histogram_*.json")
+            )
             raise FileNotFoundError(
                 f"No pre-built histogram for corpus={corpus!r}. "
-                f"Expected: {filename}."
+                f"Expected: {filename}. Shipped corpora: {available}."
             )
+        available = sorted(
+            p.name for p in _DATA_DIR.glob(f"z_k_{base_prior_key}_*.json")
+        )
+        shipped = (
+            f"Shipped {base_prior_key!r} Z_k tables: {available}."
+            if available
+            else f"No Z_k tables are shipped for base prior {base_prior_key!r}."
+        )
         raise FileNotFoundError(
             f"No pre-built {kind} data for corpus={corpus!r}, "
             f"x_dim={x_dim}, operators={sorted(operator_ids or [])}. "
-            f"Expected: {filename}."
+            f"Expected: {filename}. {shipped} Use "
+            f"fit_size_calibrated_prior() for other configurations."
         )
     with open(path, "r", encoding="utf-8") as file_handle:
         return json.load(file_handle)
@@ -145,6 +158,8 @@ def load_z_k(
     canonical_operator_ids: list,
     resolved_x_dim: int,
     corpus: str = STANDARD_CORPUS,
+    *,
+    base_prior_params: Optional[Mapping[str, Any]] = None,
 ) -> Dict[int, float]:
     """Load a pre-built Z_k table.
 
@@ -156,6 +171,12 @@ def load_z_k(
         Sorted bingo operator IDs supplied by Prior Resolution.
     resolved_x_dim : int
         Number of input features.
+    corpus : str
+        Corpus name.
+    base_prior_params : mapping, optional
+        Base Prior scoring settings (e.g. Katz ``n`` and ``normalize``)
+        the table must have been calibrated with. When given, the table's
+        recorded ``base_prior_params`` must match exactly.
 
     Returns
     -------
@@ -214,6 +235,22 @@ def load_z_k(
             f"{resolved_x_dim}. Use fit_size_calibrated_prior() "
             f"for custom x_dim values."
         )
+    if base_prior_params is not None:
+        requested_params = dict(base_prior_params)
+        loaded_params = meta.get("base_prior_params")
+        if loaded_params is None:
+            raise ValueError(
+                f"Pre-built Z_k data for {artifact_family!r} does not record "
+                f"the Base Prior settings it was calibrated with, so "
+                f"compatibility with {requested_params} cannot be verified."
+            )
+        if requested_params != loaded_params:
+            raise ValueError(
+                f"Base Prior settings mismatch: pre-built Z_k data was "
+                f"calibrated for {artifact_family!r} with {loaded_params} but "
+                f"Prior Resolution requested {requested_params}. Use "
+                f"fit_size_calibrated_prior() for other Base Prior settings."
+            )
 
     return {int(k): v for k, v in data["log_z_k"].items()}
 
@@ -224,6 +261,8 @@ def load_prebuilt_size_calibrated(
     resolved_x_dim: int,
     histogram_type: str = "parametric",
     corpus: str = STANDARD_CORPUS,
+    *,
+    base_prior_params: Optional[Mapping[str, Any]] = None,
 ) -> Tuple[Dict[int, float], Dict[int, float]]:
     """Load both corpus histogram and Z_k for a size-calibrated prior.
 
@@ -237,6 +276,10 @@ def load_prebuilt_size_calibrated(
         Number of input features (used for Z_k).
     histogram_type : str
         ``"parametric"`` (default) or ``"empirical"``.
+    corpus : str
+        Corpus name.
+    base_prior_params : mapping, optional
+        Base Prior scoring settings forwarded to :func:`load_z_k`.
 
     Returns
     -------
@@ -244,5 +287,11 @@ def load_prebuilt_size_calibrated(
     log_z_k : dict of {int: float}
     """
     corpus_log_hist = load_corpus_histogram(histogram_type, corpus)
-    log_z_k = load_z_k(artifact_family, canonical_operator_ids, resolved_x_dim, corpus)
+    log_z_k = load_z_k(
+        artifact_family,
+        canonical_operator_ids,
+        resolved_x_dim,
+        corpus,
+        base_prior_params=base_prior_params,
+    )
     return corpus_log_hist, log_z_k

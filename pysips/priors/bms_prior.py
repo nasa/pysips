@@ -141,7 +141,7 @@ class BMSPrior(SamplablePrior):
     multiprocess : bool, optional
         If True, use multiprocessing. Default is False.
     max_complexity : int, optional
-        Maximum allowable AGraph complexity (node count). Default is 24.
+        Maximum allowable AGraph complexity (node count). Default is 48.
     terminal_probability : float, optional
         Probability of generating terminal nodes when building expressions.
         Default is 0.1.
@@ -193,7 +193,7 @@ class BMSPrior(SamplablePrior):
         checkpoint_file: Optional[str] = None,
         random_state: Optional[int] = None,
         multiprocess: bool = False,
-        max_complexity: int = 24,
+        max_complexity: int = 48,
         terminal_probability: float = 0.1,
         constant_probability: Optional[float] = None,
         command_probability: float = 0.2,

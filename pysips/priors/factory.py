@@ -272,6 +272,7 @@ def _build_size_calibrated_prior(spec: PriorSpec, context: ResolutionContext):
         list(context.canonical_operator_ids),
         context.x_dim,
         corpus=spec.corpus,
+        base_prior_params=_calibrated_base_prior_params(spec),
     )
     if spec.base_prior_key == "uniform":
         base_prior = None
@@ -292,6 +293,13 @@ def _build_size_calibrated_prior(spec: PriorSpec, context: ResolutionContext):
         **_samplable_prior_kwargs(context),
         **_bingo_prior_kwargs(context),
     )
+
+
+def _calibrated_base_prior_params(spec: PriorSpec) -> dict[str, Any]:
+    """Base Prior scoring settings a Z_k table must have been calibrated with."""
+    if spec.base_prior_key == "katz":
+        return {"n": spec.n, "normalize": spec.normalize}
+    return {}
 
 
 def _samplable_prior_kwargs(context: ResolutionContext) -> dict[str, Any]:

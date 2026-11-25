@@ -162,7 +162,7 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
     operators : list, default=['+', '*']
         List of operators to use in symbolic expressions.
 
-    max_complexity : int, default=24
+    max_complexity : int, default=48
         Maximum complexity of symbolic expressions.
 
     terminal_probability : float, default=0.1
@@ -313,7 +313,7 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
     def __init__(
         self,
         operators=None,
-        max_complexity=24,
+        max_complexity=48,
         terminal_probability=0.1,
         constant_probability=None,
         command_probability=0.2,

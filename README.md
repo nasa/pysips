@@ -98,7 +98,7 @@ Number of unique models sampled: 32
   `prior_params={"fit_if_missing": True}` to fit on demand when no
   pre-fit model is available
 - `size_calibrated_uniform`, `size_calibrated_katz`, `size_calibrated_bms`:
-  size-calibrated variants backed by shipped pre-built artifacts
+  size-calibrated variants backed by shipped pre-built artifacts (see below)
 
 Common built-in defaults:
 
@@ -107,6 +107,38 @@ Common built-in defaults:
 - `prior_params["normalize"]` defaults to `False` for Katz
 - `prior_params["fit_if_missing"]` defaults to `False` for plain Katz only
 - `prior_params["floor_log_prob"]` defaults to `-inf` for size-calibrated priors
+
+### Shipped configurations
+
+Plain `bms` and `katz` priors work with any operators and input dimension:
+
+| Prior | Corpus | Settings |
+|---|---|---|
+| `bms` | `benchmark`, `wikipedia` | – |
+| `katz` | `benchmark` | `n` = 2, 3 |
+| `katz` | `wikipedia` | `n` = 1, 2, 3 |
+| `katz` | `all_unique` | `n` = 2, 3 |
+| `katz` | `am_weighted_all` | `n` = 2 |
+
+Size-calibrated priors need a calibration table that matches the requested
+corpus, operator set, and input dimension (`X.shape[1]`) exactly:
+
+| Prior | Corpus | Operators | Input dims |
+|---|---|---|---|
+| `size_calibrated_uniform` | `benchmark` | `+ - * / sqrt exp log sin cos tanh` | 3, 4, 5 |
+| `size_calibrated_katz` | `benchmark` | `+ - * / sqrt exp log sin cos tanh` | 3, 4, 5 |
+| `size_calibrated_katz` | `am_weighted_all` | `+ - * / pow sqrt \| exp log` | 4 |
+
+Limitations:
+
+- Size-calibrated Katz tables were calibrated with `n=2` and
+  `normalize=False`; other Katz settings raise an error.
+- No BMS calibration is shipped, so `size_calibrated_bms` raises an error
+  unless you fit one with `fit_size_calibrated_prior()`.
+- Calibrations were fit with `max_complexity=48` (the regressor and prior default).
+  Other values are allowed but may shift the realized size distribution.
+- Other corpora, operator sets, or input dimensions raise an error naming the
+  expected artifact; use `fit_size_calibrated_prior()` for custom setups.
 
 ## Citation
 

@@ -40,5 +40,10 @@ skip = "pp*"
 [tool.setuptools_scm]
 local_scheme = "no-local-version"
 
+[tool.setuptools]
+# Package data comes from git-tracked files (via setuptools-scm), so untracked
+# local experiment files are never shipped.
+include-package-data = true
+
 [tool.setuptools.packages.find]
-    exclude = ['demos']
+include = ["pysips*"]
