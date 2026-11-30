@@ -1,5 +1,5 @@
 """
-Custom Prior Distribution for Unique Random Value Generation.
+Improper Uniform Prior for Unique Random Value Generation.
 
 This module provides a specialized prior distribution class that extends the
 ImproperUniform prior from smcpy to generate unique random values using a
@@ -17,7 +17,7 @@ Example
 >>> def my_generator():
 ...     return np.random.randint(0, 1000)
 >>>
->>> prior = Prior(my_generator)
+>>> prior = ImproperUniformPrior(my_generator)
 >>> samples = prior.rvs(10)  # Generate 10 unique samples
 >>> print(samples.shape)
 (10, 1)
@@ -30,9 +30,13 @@ import numpy as np
 from smcpy.priors import ImproperUniform
 
 MAX_REPEATS = 100
+# After warning, give up and allow duplicates if the pool still hasn't grown
+# after this many additional consecutive failures (must be > 2*MAX_REPEATS so
+# that slow-but-not-exhausted generators still get a fair chance).
+_MAX_STAGNATION = 10 * MAX_REPEATS
 
 
-class Prior(ImproperUniform):
+class ImproperUniformPrior(ImproperUniform):
     """
     A class that extends ImproperUniform to generate unique random values.
 
@@ -88,19 +92,42 @@ class Prior(ImproperUniform):
         while len(pool) < N:
             pool.add(self._generator())
 
-            if not already_warned:
-                if len(pool) == pool_size:
-                    attempts += 1
-                else:
-                    pool_size = len(pool)
-                    attempts = 0
+            if len(pool) == pool_size:
+                attempts += 1
+            else:
+                pool_size = len(pool)
+                attempts = 0
 
-                if attempts >= MAX_REPEATS:
-                    warnings.warn(
-                        f"Generator called {MAX_REPEATS} times in a row without finding a "
-                        "new unique model. This may indicate an issue with the generator "
-                        "or insufficient unique models available."
-                    )
-                    already_warned = True
+            if attempts >= MAX_REPEATS and not already_warned:
+                warnings.warn(
+                    f"Generator called {MAX_REPEATS} times in a row without finding a "
+                    "new unique model. This may indicate an issue with the generator "
+                    "or insufficient unique models available."
+                )
+                already_warned = True
+
+            if attempts >= _MAX_STAGNATION:
+                # Generator appears exhausted; fill remaining slots with
+                # samples drawn (with replacement) from the existing pool.
+                pool_list = list(pool)
+                while len(pool_list) < N:
+                    pool_list.append(pool_list[len(pool_list) % len(pool_list)])
+                return np.c_[pool_list]
 
         return np.c_[list(pool)]
+
+    def logpdf(self, x: np.ndarray) -> np.ndarray:
+        """
+        Compute log-prior probability for an array of AGraph expressions.
+
+        Parameters
+        ----------
+        x : array-like
+            Array or list of AGraph objects.
+
+        Returns
+        -------
+        ndarray
+            Array of shape ``(N, 1)`` with log-probability values.
+        """
+        return np.ones((x.shape[0], 1))

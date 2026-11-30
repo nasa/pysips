@@ -1,8 +1,8 @@
 import pytest
-from bingo.symbolic_regression import ComponentGenerator, AGraphGenerator
+from bingo.expressions import ComponentGenerator, AGraphGenerator
 
 
-from pysips.prior import Prior
+from pysips.priors import ImproperUniformPrior as Prior
 
 
 def get_generator(
@@ -13,8 +13,6 @@ def get_generator(
     max_complexity=48,
     **kwargs,
 ):
-    USE_PYTHON = True
-    USE_SIMPLIFICATION = True
     component_generator = ComponentGenerator(
         input_x_dimension=X_dim,
         terminal_probability=terminal_probability,
@@ -24,9 +22,8 @@ def get_generator(
         component_generator.add_operator(comp)
     generator = AGraphGenerator(
         max_complexity,
+        max_complexity,
         component_generator,
-        use_python=USE_PYTHON,
-        use_simplification=USE_SIMPLIFICATION,
     )
 
     return generator

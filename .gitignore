@@ -5,7 +5,12 @@
 .pytest_cache/
 .pypirc
 dist/*
+build/
 *.egg-info/
+__pycache__/
+
+# Local exploratory notebooks and outputs (not release inputs)
+demos/scratch/
 
 # Documentation build
 docs/_build/

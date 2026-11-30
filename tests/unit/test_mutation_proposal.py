@@ -49,7 +49,8 @@ class TestMutationProposal:
         )
 
         mock_component_gen_cls.assert_called_once_with(
-            input_x_dimension=X_dim, terminal_probability=0.2, constant_probability=0.5
+            input_x_dimension=X_dim, terminal_probability=0.2,
+            constant_probability=0.5, random_state=42,
         )
 
         assert mock_component_gen.add_operator.call_count == len(operators)
@@ -63,6 +64,7 @@ class TestMutationProposal:
             0.15,  # parameter_probability
             0.25,  # prune_probability
             0.2,  # fork_probability
+            random_state=42,
         )
 
     def test_do_mutation_single(self, basic_setup, mock_model, mocker):

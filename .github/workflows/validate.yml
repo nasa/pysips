@@ -1,0 +1,249 @@
+# Release validation pipeline. Check names are stable and used by branch
+# protection; see docs/ci.md before renaming any job.
+#
+# This workflow never publishes. Publication workflows call it with
+# workflow_call and consume the tested distributions it uploads.
+
+name: Validate
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - main
+  push:
+    branches:
+      - develop
+      - main
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      dist-artifact:
+        description: Name of the uploaded artifact holding the tested wheel and sdist.
+        value: ${{ jobs.build.outputs.dist-artifact }}
+
+permissions:
+  contents: read
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  tests:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest pytest-mock
+          pip install -e .
+      - name: Run pytest
+        run: pytest tests/
+
+  tests-minimum-dependencies:
+    name: Tests (minimum dependencies)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install with minimum declared dependency versions
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest pytest-mock "bingo-nasa==0.6.0rc3" "smcpy==0.1.17"
+          pip install -e .
+      - name: Run pytest
+        run: pytest tests/
+
+  lint:
+    name: Lint (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install pylint
+          pip install -e .
+      - name: Run pylint
+        run: pylint pysips --fail-under=10
+
+  ci-scripts:
+    name: CI script tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest
+      - name: Run release gate rehearsal tests
+        run: pytest ci/tests/
+
+  build:
+    name: Build distributions
+    runs-on: ubuntu-latest
+    outputs:
+      dist-artifact: ${{ steps.name.outputs.dist-artifact }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # setuptools-scm derives the version from tags.
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install build tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install build twine
+      - name: Require a clean checkout
+        run: |
+          git status --porcelain --untracked-files=all
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Build sdist, then wheel from the sdist
+        # Without --sdist/--wheel, build creates the wheel from the unpacked
+        # sdist, so files missing from the sdist are missing from the wheel.
+        run: python -m build --outdir dist/
+      - name: Check metadata
+        run: twine check --strict dist/*
+      - name: Check distribution contents
+        run: python ci/check_distributions.py dist/
+      - name: Record provenance
+        run: |
+          {
+            echo "repository: ${{ github.repository }}"
+            echo "commit: ${{ github.sha }}"
+            echo "ref: ${{ github.ref }}"
+            echo "event: ${{ github.event_name }}"
+            echo "workflow: ${{ github.workflow }}"
+            echo "run-id: ${{ github.run_id }}"
+            echo "run-attempt: ${{ github.run_attempt }}"
+          } > dist/PROVENANCE.txt
+          (cd dist && sha256sum *.whl *.tar.gz > SHA256SUMS)
+          cat dist/PROVENANCE.txt dist/SHA256SUMS
+      - name: Name artifact
+        id: name
+        run: echo "dist-artifact=pysips-dist-${{ github.sha }}-run${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+      - name: Upload distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.dist-artifact }}
+          path: dist/
+          if-no-files-found: error
+
+  installed-package:
+    name: Installed package (${{ matrix.label }})
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {label: "Python 3.11", python-version: "3.11", constraints: ""}
+          - {label: "Python 3.12", python-version: "3.12", constraints: ""}
+          - {label: "Python 3.13", python-version: "3.13", constraints: ""}
+          - {label: "Python 3.14", python-version: "3.14", constraints: ""}
+          - label: "minimum dependencies"
+            python-version: "3.11"
+            constraints: "bingo-nasa==0.6.0rc3 smcpy==0.1.17"
+    steps:
+      # The checkout supplies only the tests and CI scripts; the package
+      # under test comes from the built wheel.
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Download tested distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.dist-artifact }}
+          path: ${{ runner.temp }}/dist
+      - name: Install the wheel into an isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          VENV_PY="$RUNNER_TEMP/venv/bin/python"
+          "$VENV_PY" -m pip install --upgrade pip
+          WHEEL=$(ls "$RUNNER_TEMP"/dist/pysips-*.whl)
+          "$VENV_PY" -m pip install pytest pytest-mock ${{ matrix.constraints }} "${WHEEL}[fitting-plots]"
+          "$VENV_PY" -m pip check
+          "$VENV_PY" -m pip list
+      - name: Run tests against the installed package
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" ci/run_installed_tests.py \
+            --checkout "$GITHUB_WORKSPACE" tests/
+      - name: Run the installed CLI
+        run: |
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/venv/bin/pysips-fit-zk" --help
+
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pandoc
+          pip install -r docs/requirements.txt
+          pip install -e .
+      - name: Build documentation
+        run: |
+          cd docs
+          sphinx-build -b html . _build/html
+          cp .nojekyll _build/html/
+      - name: Upload documentation
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentation
+          path: docs/_build/html
+          if-no-files-found: error
+
+  # Single aggregate check for branch protection: stays stable when the
+  # runtime matrix changes.
+  validation-passed:
+    name: Validation passed
+    if: always()
+    needs:
+      - tests
+      - tests-minimum-dependencies
+      - lint
+      - ci-scripts
+      - build
+      - installed-package
+      - docs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every validation job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          python3 -c 'import json, os, sys; r = json.loads(os.environ["RESULTS"]); sys.exit(any(x != "success" for x in r))'

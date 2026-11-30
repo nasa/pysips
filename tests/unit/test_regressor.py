@@ -4,10 +4,12 @@ from unittest.mock import MagicMock
 from pytest_mock import MockerFixture
 from sklearn.base import RegressorMixin
 
+from pysips.bingo_construction import BingoConstructionConfig
 from pysips.regressor import PysipsRegressor
 
 # Dynamically get the module containing the PysipsRegressor class
 IMPORTMODULE = PysipsRegressor.__module__
+BINGO_CONSTRUCTION_MODULE = "pysips.bingo_construction"
 
 
 @pytest.fixture
@@ -22,22 +24,24 @@ def sample_data():
 def mock_external_components(mocker: MockerFixture):
     """Mock all external components needed by the regressor."""
     mock_component_gen = mocker.patch(
-        f"{IMPORTMODULE}.ComponentGenerator", autospec=True
+        f"{BINGO_CONSTRUCTION_MODULE}.ComponentGenerator", autospec=True
     )
     # needs to provide unique outputs for pool generation
     mock_agraph_gen = mocker.MagicMock(side_effect=lambda: np.random.random())
     mock_agraph_gen_constructor = mocker.patch(
-        f"{IMPORTMODULE}.AGraphGenerator", autospec=True, return_value=mock_agraph_gen
+        f"{BINGO_CONSTRUCTION_MODULE}.AGraphGenerator",
+        autospec=True,
+        return_value=mock_agraph_gen,
     )
     mock_laplace_nmll = mocker.patch(f"{IMPORTMODULE}.LaplaceNmll", autospec=True)
     mock_mutation_proposal = mocker.patch(
-        f"{IMPORTMODULE}.MutationProposal", autospec=True
+        f"{BINGO_CONSTRUCTION_MODULE}.MutationProposal", autospec=True
     )
     mock_crossover_proposal = mocker.patch(
-        f"{IMPORTMODULE}.CrossoverProposal", autospec=True
+        f"{BINGO_CONSTRUCTION_MODULE}.CrossoverProposal", autospec=True
     )
     mock_random_choice_proposal = mocker.patch(
-        f"{IMPORTMODULE}.RandomChoiceProposal", autospec=True
+        f"{BINGO_CONSTRUCTION_MODULE}.RandomChoiceProposal", autospec=True
     )
     mock_sample = mocker.patch(f"{IMPORTMODULE}.sample", autospec=True)
 
@@ -111,10 +115,13 @@ def test_predict(sample_data, mocker: MockerFixture):
     """Test the predict method."""
     X, _ = sample_data
 
-    # Create a mock model with evaluate_equation_at method
-    mock_model = MagicMock()
+    # Create a mock model with expression.predict method
+    mock_expr = MagicMock()
     mock_predictions = np.array([2.0, 4.0, 6.0, 8.0, 10.0])
-    mock_model.evaluate_equation_at.return_value = mock_predictions
+    mock_expr.predict.return_value = mock_predictions
+
+    mock_model = MagicMock()
+    mock_model.expression = mock_expr
 
     # Mock check_is_fitted to avoid NotFittedError
     mocker.patch(f"{IMPORTMODULE}.check_is_fitted")
@@ -129,8 +136,8 @@ def test_predict(sample_data, mocker: MockerFixture):
 
     predictions = regressor.predict(X)
 
-    # Verify that evaluate_equation_at was called with X
-    mock_model.evaluate_equation_at.assert_called_once_with(X)
+    # Verify that expression.predict was called with X
+    mock_expr.predict.assert_called_once_with(X)
     assert np.array_equal(predictions, mock_predictions)
 
 
@@ -238,10 +245,13 @@ def test_score_handles_invalid_predictions(
     mocker.patch(f"{IMPORTMODULE}.check_is_fitted")
     mocker.patch(f"{IMPORTMODULE}.check_array", return_value=X)
 
-    mock_model = MagicMock()
+    mock_expr = MagicMock()
     predictions = np.array([2.0, 4.0, 6.0, 8.0, 10.0])
     predictions[0] = invalid_value  # Set first prediction to the invalid value
-    mock_model.evaluate_equation_at.return_value = predictions
+    mock_expr.predict.return_value = predictions
+
+    mock_model = MagicMock()
+    mock_model.expression = mock_expr
 
     regressor = PysipsRegressor()
     regressor.best_model_ = mock_model
@@ -280,3 +290,132 @@ def test_score_normal_case_passes_through(sample_data, mocker: MockerFixture):
     score = regressor.score(X, y)
     assert score == 0.85
     mock_super_score.assert_called_once_with(X, y, sample_weight=None)
+
+
+# --- Tests for prior parameter ---
+
+
+def test_init_default_prior():
+    """Test that prior defaults to 'uniform'."""
+    regressor = PysipsRegressor()
+    assert regressor.prior == "uniform"
+
+
+def test_init_prior_uniform():
+    """Test initialization with prior='uniform'."""
+    regressor = PysipsRegressor(prior="uniform")
+    assert regressor.prior == "uniform"
+
+
+def test_init_prior_bms():
+    """Test initialization with prior='bms'."""
+    regressor = PysipsRegressor(prior="bms")
+    assert regressor.prior == "bms"
+
+
+def test_init_prior_custom_object():
+    """Test initialization with a custom prior object."""
+    custom_prior = MagicMock()
+    custom_prior.rvs = MagicMock()
+    custom_prior.logpdf = MagicMock()
+    regressor = PysipsRegressor(prior=custom_prior)
+    assert regressor.prior is custom_prior
+
+
+def test_fit_uses_factory_returned_prior(sample_data, mock_external_components, mocker):
+    """Test that fit passes the factory result through to sample()."""
+    X, y = sample_data
+    mock_sample = mock_external_components["sample"]
+
+    resolved_prior = MagicMock()
+    mocker.patch(f"{IMPORTMODULE}.build_prior", return_value=resolved_prior)
+
+    regressor = PysipsRegressor(prior="uniform", random_state=42)
+    regressor.fit(X, y)
+
+    mock_sample.assert_called_once()
+    sample_call_kwargs = mock_sample.call_args.kwargs
+    assert sample_call_kwargs.get("prior") is resolved_prior or mock_sample.call_args[0][2] is resolved_prior
+
+
+def test_init_prior_katz():
+    """Test initialization with prior='katz'."""
+    regressor = PysipsRegressor(prior="katz")
+    assert regressor.prior == "katz"
+
+
+def test_fit_delegates_prior_resolution_to_factory(
+    sample_data, mock_external_components, mocker: MockerFixture
+):
+    """Test that fit delegates prior resolution to build_prior()."""
+    X, y = sample_data
+    mock_build_prior = mocker.patch(f"{IMPORTMODULE}.build_prior", return_value=MagicMock())
+
+    regressor = PysipsRegressor(
+        prior="katz",
+        prior_params={"corpus": "benchmark", "n": 3},
+        operators=["+", "-", "*"],
+        num_mcmc_samples=7,
+        target_ess=0.6,
+        max_time=5,
+        random_state=42,
+    )
+    regressor.fit(X, y)
+
+    mock_build_prior.assert_called_once()
+    call_args = mock_build_prior.call_args
+    assert call_args.args == ("katz", {"corpus": "benchmark", "n": 3})
+    assert call_args.kwargs["operators"] == ["+", "-", "*"]
+    assert call_args.kwargs["x_dim"] == X.shape[1]
+    assert isinstance(call_args.kwargs["bingo_config"], BingoConstructionConfig)
+    assert call_args.kwargs["num_mcmc_samples"] == 7
+    assert call_args.kwargs["target_ess"] == 0.6
+    assert call_args.kwargs["max_time"] == 5
+    assert call_args.kwargs["random_state"] == 42
+
+
+# --- Tests for prior_params ---
+
+
+def test_init_default_prior_params():
+    """Test that prior_params defaults to None."""
+    regressor = PysipsRegressor()
+    assert regressor.prior_params is None
+
+
+def test_init_prior_params_stored():
+    """Test that prior_params is stored on the regressor."""
+    params = {"corpus": "feynman", "n": 3}
+    regressor = PysipsRegressor(prior="katz", prior_params=params)
+    assert regressor.prior_params == params
+
+
+def test_fit_invalid_prior_string_raises(sample_data, mock_external_components):
+    """Test that invalid prior strings fail during fit-time resolution."""
+    X, y = sample_data
+    regressor = PysipsRegressor(prior="invalid", random_state=42)
+
+    with pytest.raises(ValueError, match="Unknown prior 'invalid'"):
+        regressor.fit(X, y)
+
+
+def test_fit_invalid_prior_object_missing_rvs(sample_data, mock_external_components):
+    """Test that a custom prior without rvs fails during fit-time resolution."""
+    X, y = sample_data
+    bad_prior = MagicMock(spec=[])
+    bad_prior.logpdf = MagicMock()
+    regressor = PysipsRegressor(prior=bad_prior, random_state=42)
+
+    with pytest.raises(TypeError, match="'rvs' and 'logpdf'"):
+        regressor.fit(X, y)
+
+
+def test_fit_invalid_prior_object_missing_logpdf(sample_data, mock_external_components):
+    """Test that a custom prior without logpdf fails during fit-time resolution."""
+    X, y = sample_data
+    bad_prior = MagicMock(spec=[])
+    bad_prior.rvs = MagicMock()
+    regressor = PysipsRegressor(prior=bad_prior, random_state=42)
+
+    with pytest.raises(TypeError, match="'rvs' and 'logpdf'"):
+        regressor.fit(X, y)

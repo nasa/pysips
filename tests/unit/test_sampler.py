@@ -4,13 +4,14 @@ import pytest
 from pysips.sampler import sample, run_smc
 
 IMPORTMODULE = sample.__module__
+PRIORMODULE = "pysips.priors.improper_uniform_prior"
 
 
 @pytest.fixture
 def sampler_mocks(mocker):
     """Fixture that sets up common mocks for the samplers tests."""
-    # Mock all the dependencies
-    mocker.patch(f"{IMPORTMODULE}.Prior")
+    # Mock all the dependencies - patch at source to avoid lazy import issues
+    mocker.patch("pysips.priors.improper_uniform_prior.ImproperUniformPrior")
     mocker.patch(f"{IMPORTMODULE}.Metropolis")
     mock_kernel = mocker.patch(f"{IMPORTMODULE}.VectorMCMCKernel")
 
@@ -26,10 +27,12 @@ def sampler_mocks(mocker):
         mock_adaptive_sampler,
     ]:
         mock_instance = mocker.Mock()
-        mock_instance.sample.return_value = (
-            [mocker.Mock(params=np.array([[1]]))],
-            None,
+        mock_step = mocker.Mock(
+            params=np.array([[1]]),
+            log_likes=np.array([[0.5]]),
         )
+        mock_instance.sample.return_value = (mocker.Mock(), None)
+        mock_instance.step = mock_step
         mock_instance.phi_sequence = [1.0]
         mock_instance._mutator = mocker.Mock()
         sampler_mock.return_value = mock_instance
@@ -55,10 +58,10 @@ class TestSampleFunction:
 
         likelihood = lambda x: x
         proposal = object()
-        generator = object()
+        prior = object()
         seed = 42
 
-        result = sample(likelihood, proposal, generator, seed=seed)
+        result = sample(likelihood, proposal, prior, seed=seed)
 
         assert result == ("mock_models", "mock_likelihoods")
 
@@ -67,10 +70,10 @@ class TestSampleFunction:
 
         assert args[0] == likelihood
         assert args[1] == proposal
-        assert args[2] == generator
-        assert args[3] is None
-        assert args[4] is None
-        assert args[5] is False
+        assert args[2] == prior
+        assert args[3] is None  # max_time
+        assert args[4] is None  # max_equation_evals
+        assert args[5] is False  # multiprocess
 
         kwargs_passed = args[6]
         rng_passed = args[7]
@@ -89,10 +92,10 @@ class TestSampleFunction:
 
         likelihood = lambda x: x
         proposal = object()
-        generator = object()
         custom_kwargs = {"num_particles": 100, "num_mcmc_samples": 3}
+        prior = object()
 
-        result = sample(likelihood, proposal, generator, kwargs=custom_kwargs, seed=24)
+        result = sample(likelihood, proposal, prior, kwargs=custom_kwargs, seed=24)
 
         assert result == ("mock_models", "mock_likelihoods")
         mock_run_smc.assert_called_once()
@@ -100,10 +103,10 @@ class TestSampleFunction:
         args, _ = mock_run_smc.call_args
         assert args[0] == likelihood
         assert args[1] == proposal
-        assert args[2] == generator
-        assert args[3] is None
-        assert args[4] is None
-        assert args[5] is False
+        assert args[2] == prior
+        assert args[3] is None  # max_time
+        assert args[4] is None  # max_equation_evals
+        assert args[5] is False  # multiprocess
         assert args[6] == custom_kwargs
         # args[7] is rng
         assert args[8] is None  # checkpoint_file
@@ -117,9 +120,9 @@ class TestSampleFunction:
 
         likelihood = lambda x: x
         proposal = object()
-        generator = object()
+        prior = object()
 
-        result = sample(likelihood, proposal, generator, show_progress_bar=False, seed=42)
+        result = sample(likelihood, proposal, prior, show_progress_bar=False, seed=42)
 
         assert result == ("mock_models", "mock_likelihoods")
         mock_run_smc.assert_called_once()
@@ -127,10 +130,10 @@ class TestSampleFunction:
         args, _ = mock_run_smc.call_args
         assert args[0] == likelihood
         assert args[1] == proposal
-        assert args[2] == generator
-        assert args[3] is None
-        assert args[4] is None
-        assert args[5] is False
+        assert args[2] == prior
+        assert args[3] is None  # max_time
+        assert args[4] is None  # max_equation_evals
+        assert args[5] is False  # multiprocess
         # args[6] is kwargs
         # args[7] is rng
         assert args[8] is None  # checkpoint_file
@@ -143,11 +146,6 @@ class TestRunSMC:
         mock_rng_instance = mocker.Mock(name="rngInstance")
         mock_rng = mocker.patch(
             f"{IMPORTMODULE}.np.random.default_rng", return_value=mock_rng_instance
-        )
-
-        mock_prior_instance = mocker.Mock(name="PriorInstance")
-        mock_prior = mocker.patch(
-            f"{IMPORTMODULE}.Prior", return_value=mock_prior_instance
         )
 
         mock_mcmc_instance = mocker.Mock(name="MetropolisInstance")
@@ -166,31 +164,31 @@ class TestRunSMC:
         )
 
         dummy_params = np.array([[1], [2], [3]])
-        dummy_step = mocker.Mock(params=dummy_params)
-        mock_sampler_instance.sample.return_value = ([dummy_step], None)
+        dummy_log_likes = np.array([[10], [20], [30]])
+        dummy_step = mocker.Mock(params=dummy_params, log_likes=dummy_log_likes)
+        mock_sampler_instance.sample.return_value = (mocker.Mock(), None)
+        mock_sampler_instance.step = dummy_step
         mock_sampler_instance.phi_sequence = [0, 0.5, 1]
 
         likelihood = mocker.Mock(side_effect=lambda x: x * 10)
 
         proposal = "proposal"
-        generator = "generator"
+        prior = "prior"
         kwargs = {"num_particles": 3, "num_mcmc_samples": 4}
 
         models, likelihoods, phis = sample(
             likelihood,
             proposal,
-            generator,
+            prior,
             multiprocess=multiproc,
             kwargs=kwargs,
             seed=0,
         )
 
-        mock_prior.assert_called_once_with(generator)
-
         mock_metropolis.assert_called_once_with(
             likelihood=likelihood,
             proposal=proposal,
-            prior=mock_prior_instance,
+            prior=prior,
             multiprocess=multiproc,
         )
 
@@ -198,7 +196,9 @@ class TestRunSMC:
             mock_mcmc_instance, param_order=["f"], rng=mock_rng_instance
         )
 
-        mock_adaptive_sampler.assert_called_once_with(mock_kernel_instance, show_progress_bar=True)
+        mock_adaptive_sampler.assert_called_once_with(
+            mock_kernel_instance, show_progress_bar=True
+        )
 
         mock_sampler_instance.sample.assert_called_once_with(**kwargs)
 
@@ -207,9 +207,8 @@ class TestRunSMC:
         expected_models = dummy_params[:, 0].tolist()
         assert models == expected_models
 
-        expected_likelihoods = [m * 10 for m in expected_models]
+        expected_likelihoods = dummy_log_likes.ravel().tolist()
         assert likelihoods == expected_likelihoods
-        assert likelihood.call_count == len(expected_models)
 
         expected_phis = [0, 0.5, 1]
         assert phis == expected_phis
@@ -225,14 +224,14 @@ class TestSampleLimits:
 
         likelihood = lambda x: x
         proposal = object()
-        generator = object()
+        prior = object()
         max_time = 30.0
         max_equation_evals = 5000
 
         sample(
             likelihood,
             proposal,
-            generator,
+            prior,
             max_time=max_time,
             max_equation_evals=max_equation_evals,
         )
@@ -249,7 +248,7 @@ class TestSampleLimits:
         run_smc(
             likelihood=sampler_mocks["likelihood"],
             proposal="proposal",
-            generator="generator",
+            prior=None,
             max_time=max_time,
             max_equation_evals=None,
             multiprocess=False,
@@ -278,7 +277,7 @@ class TestSampleLimits:
         run_smc(
             likelihood=sampler_mocks["likelihood"],
             proposal="proposal",
-            generator="generator",
+            prior=None,
             max_time=None,
             max_equation_evals=max_equation_evals,
             multiprocess=False,
@@ -292,7 +291,9 @@ class TestSampleLimits:
         )
 
         sampler_mocks["max_step_sampler"].assert_called_once_with(
-            sampler_mocks["kernel"].return_value, max_steps=expected_max_steps, show_progress_bar=True
+            sampler_mocks["kernel"].return_value,
+            max_steps=expected_max_steps,
+            show_progress_bar=True,
         )
         sampler_mocks["fixed_time_sampler"].assert_not_called()
         sampler_mocks["adaptive_sampler"].assert_not_called()
@@ -302,7 +303,7 @@ class TestSampleLimits:
         run_smc(
             likelihood=sampler_mocks["likelihood"],
             proposal="proposal",
-            generator="generator",
+            prior=None,
             max_time=None,
             max_equation_evals=None,
             multiprocess=False,
@@ -328,7 +329,7 @@ class TestSampleLimits:
         run_smc(
             likelihood=sampler_mocks["likelihood"],
             proposal="proposal",
-            generator="generator",
+            prior=None,
             max_time=max_time,
             max_equation_evals=max_equation_evals,
             multiprocess=False,
@@ -365,7 +366,7 @@ class TestSampleLimits:
         run_smc(
             likelihood=sampler_mocks["likelihood"],
             proposal="proposal",
-            generator="generator",
+            prior=None,
             max_time=None,
             max_equation_evals=max_equation_evals,
             multiprocess=False,
@@ -379,7 +380,9 @@ class TestSampleLimits:
         )
 
         sampler_mocks["max_step_sampler"].assert_called_once_with(
-            sampler_mocks["kernel"].return_value, max_steps=expected_max_steps, show_progress_bar=True
+            sampler_mocks["kernel"].return_value,
+            max_steps=expected_max_steps,
+            show_progress_bar=True,
         )
 
     @pytest.mark.parametrize(
@@ -387,7 +390,7 @@ class TestSampleLimits:
         [
             # AdaptiveSampler case
             (None, None, "adaptive_sampler"),
-            # FixedTimeSampler case  
+            # FixedTimeSampler case
             (30.0, None, "fixed_time_sampler"),
             # MaxStepSampler case
             (None, 1000, "max_step_sampler"),
@@ -409,11 +412,14 @@ class TestSampleLimits:
         run_smc(
             likelihood=sampler_mocks["likelihood"],
             proposal="proposal",
-            generator="generator",
+            prior=None,
             max_time=max_time,
             max_equation_evals=max_equation_evals,
             multiprocess=False,
-            kwargs={"num_particles": num_particles, "num_mcmc_samples": num_mcmc_samples},
+            kwargs={
+                "num_particles": num_particles,
+                "num_mcmc_samples": num_mcmc_samples,
+            },
             rng=mocker.Mock(),
             checkpoint_file=None,
             show_progress_bar=False,
@@ -430,10 +436,16 @@ class TestSampleLimits:
             )
         elif expected_sampler == "max_step_sampler":
             sampler_mocks[expected_sampler].assert_called_once_with(
-                sampler_mocks["kernel"].return_value, max_steps=expected_max_steps, show_progress_bar=False
+                sampler_mocks["kernel"].return_value,
+                max_steps=expected_max_steps,
+                show_progress_bar=False,
             )
 
         # Verify other samplers were not called
-        for sampler_name in ["adaptive_sampler", "fixed_time_sampler", "max_step_sampler"]:
+        for sampler_name in [
+            "adaptive_sampler",
+            "fixed_time_sampler",
+            "max_step_sampler",
+        ]:
             if sampler_name != expected_sampler:
                 sampler_mocks[sampler_name].assert_not_called()

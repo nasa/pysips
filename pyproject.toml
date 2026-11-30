@@ -13,21 +13,31 @@ authors = [
     {name = "Geoffrey Bomarito", email = "geoffrey.f.bomarito@nasa.gov" },
     {name = "Patrick Leser", email = "patrick.e.leser@nasa.gov" },
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 readme = "README.md"
 license = "NASA-1.3"
 dynamic = ["version"]
 dependencies = [
     "numpy",
-    "bingo-nasa",
-    "smcpy>=0.1.11",
-    "scikit-learn"
+    "scipy",
+    "bingo-nasa>=0.6.0rc3",
+    "smcpy>=0.1.17",
+    "scikit-learn",
+    "sympy",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
+
+[project.scripts]
+pysips-fit-zk = "pysips.priors.fit_z_k:main"
+
+[project.optional-dependencies]
+fitting-plots = ["matplotlib"]
 
 [project.urls]
 Documentation = "https://nasa.github.io/pysips/"
@@ -39,5 +49,10 @@ skip = "pp*"
 [tool.setuptools_scm]
 local_scheme = "no-local-version"
 
+[tool.setuptools]
+# Package data comes from git-tracked files (via setuptools-scm), so untracked
+# local experiment files are never shipped.
+include-package-data = true
+
 [tool.setuptools.packages.find]
-    exclude = ['demos']
+include = ["pysips*"]

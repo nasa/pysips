@@ -133,21 +133,20 @@ import numpy as np
 from sklearn.base import BaseEstimator, RegressorMixin
 from sklearn.utils.validation import check_X_y, check_array, check_is_fitted
 
-from bingo.symbolic_regression import ComponentGenerator, AGraphGenerator
-
+from .bingo_construction import (
+    BingoConstructionConfig,
+    build_agraph_generator,
+    build_agraph_proposal,
+)
+from .priors.factory import build_prior
 from .laplace_nmll import LaplaceNmll
-from .mutation_proposal import MutationProposal
-from .crossover_proposal import CrossoverProposal
-from .random_choice_proposal import RandomChoiceProposal
 from .sampler import sample
 
-USE_PYTHON = True
-USE_SIMPLIFICATION = True
 DEFAULT_OPERATORS = ["+", "*"]
 DEFALT_PARAMETER_INITIALIZATION_BOUNDS = [-5, 5]
 
 
-# pylint: disable=R0902,R0913,R0917,R0914
+# pylint: disable=too-many-instance-attributes, too-many-arguments, too-many-positional-arguments, too-many-locals
 class PysipsRegressor(BaseEstimator, RegressorMixin):
     """
     A scikit-learn compatible wrapper for PySIPS symbolic regression.
@@ -163,7 +162,7 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
     operators : list, default=['+', '*']
         List of operators to use in symbolic expressions.
 
-    max_complexity : int, default=24
+    max_complexity : int, default=48
         Maximum complexity of symbolic expressions.
 
     terminal_probability : float, default=0.1
@@ -242,6 +241,65 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
         the sampling will run until completion without time constraints.
         Cannot be used together with max_time.
 
+    prior : str or object, default="uniform"
+        The prior distribution to use for sampling. Can be:
+
+        - ``"uniform"`` : Improper uniform prior (default). Generates
+          random symbolic expressions with equal probability.
+        - ``"bms"`` : Bayesian Machine Scientist prior. Scores
+          expressions based on weighted operator frequency counts.
+          Only pre-fit weights are supported; raises an error if a
+          pre-fit is not available for the requested corpus.
+        - ``"katz"`` : Katz back-off n-gram prior. Scores expressions
+          via operator n-gram probabilities. Pre-fit models are loaded
+          by default; set ``prior_params["fit_if_missing"] = True`` to
+          fit from corpus on demand when no pre-fit is available.
+                - ``"size_calibrated_uniform"`` : Uniform base prior with
+                    corpus-calibrated size distribution. Requires a matching
+                    pre-built artifact for the requested ``operators``, ``x_dim``,
+                    and ``prior_params["corpus"]`` (default ``"benchmark"``).
+                - ``"size_calibrated_katz"`` : Katz base prior with
+                    corpus-calibrated size distribution. Requires a matching
+                    pre-built artifact for the requested ``operators``, ``x_dim``,
+                    and ``prior_params["corpus"]`` (default ``"benchmark"``).
+        - ``"size_calibrated_bms"`` : BMS base prior with
+          corpus-calibrated size distribution backed by shipped
+          pre-built artifacts.
+        - A custom prior object with ``rvs(N, random_state=None)``
+          and ``logpdf(x)`` methods. The ``rvs`` method should return
+          an array of shape ``(N, 1)`` and ``logpdf`` should return
+          an array of shape ``(N, 1)``.
+
+    prior_params : dict or None, default=None
+        Optional parameters for configuring string-based priors.
+        Ignored when *prior* is a custom object.
+
+        For ``"katz"``:
+
+        - ``"corpus"`` (str): Corpus name for fitting/loading, e.g.
+          ``"wikipedia"``, ``"feynman"``, ``"benchmark"``.
+          Default ``"benchmark"``.
+        - ``"n"`` (int): N-gram order. Default ``2``.
+        - ``"fit_if_missing"`` (bool): If ``True``, fit a Katz model
+          from the requested corpus when no pre-fit is available.
+          Default ``False``.
+
+        For ``"bms"``:
+
+        - ``"corpus"`` (str): Corpus name identifying which pre-fit
+          weights to use. Default ``"benchmark"``.
+
+                For ``"size_calibrated_uniform"`` / ``"size_calibrated_katz"`` /
+                ``"size_calibrated_bms"``:
+
+                - ``"corpus"`` (str): Corpus name identifying which pre-built
+                    histogram and ``Z_k`` artifact to load. Default ``"benchmark"``.
+        - ``"floor_log_prob"`` (float): Log-probability assigned to
+          expression sizes not covered by the corpus histogram.
+          Default ``-inf``.
+        - ``"histogram_type"`` (str): Target size distribution,
+          ``"parametric"`` (default) or ``"empirical"``.
+
     show_progress_bar : bool, default=True
         Whether to display a progress bar during fitting. When False, the
         progress bar will be hidden, which is useful for hyperparameter
@@ -251,7 +309,7 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
     def __init__(
         self,
         operators=None,
-        max_complexity=24,
+        max_complexity=48,
         terminal_probability=0.1,
         constant_probability=None,
         command_probability=0.2,
@@ -272,6 +330,8 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
         model_selection="mode",
         checkpoint_file=None,
         random_state=None,
+        prior="uniform",
+        prior_params=None,
         max_time=None,
         max_equation_evals=None,
         show_progress_bar=True,
@@ -283,7 +343,6 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
                 "Please choose one constraint method."
             )
 
-        self.operators = operators if operators is not None else DEFAULT_OPERATORS
         self.max_complexity = max_complexity
         self.terminal_probability = terminal_probability
         self.constant_probability = constant_probability
@@ -299,6 +358,8 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
         self.mutation_prob = mutation_prob
         self.crossover_prob = crossover_prob
         self.exclusive = exclusive
+
+        self.operators = operators if operators is not None else DEFAULT_OPERATORS
         self.num_particles = num_particles
         self.num_mcmc_samples = num_mcmc_samples
         self.target_ess = target_ess
@@ -311,6 +372,8 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
         self.model_selection = model_selection
         self.checkpoint_file = checkpoint_file
         self.random_state = random_state
+        self.prior = prior
+        self.prior_params = prior_params
         self.max_time = max_time
         self.max_equation_evals = max_equation_evals
         self.show_progress_bar = show_progress_bar
@@ -322,59 +385,6 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
         self.phis_ = None
         self.best_model_ = None
         self.best_likelihood_ = None
-
-    def _get_generator(self, x_dim):
-        """Create expression generator."""
-        constant_prob = self.constant_probability
-        if constant_prob is None:
-            constant_prob = 1 / (x_dim + 1)
-
-        component_generator = ComponentGenerator(
-            input_x_dimension=x_dim,
-            terminal_probability=self.terminal_probability,
-            constant_probability=constant_prob,
-        )
-        for comp in self.operators:
-            component_generator.add_operator(comp)
-
-        return AGraphGenerator(
-            self.max_complexity,
-            component_generator,
-            use_python=USE_PYTHON,
-            use_simplification=USE_SIMPLIFICATION,
-        )
-
-    def _get_proposal(self, x_dim, generator):
-        """Create proposal operator."""
-        constant_prob = self.constant_probability
-        if constant_prob is None:
-            constant_prob = 1 / (x_dim + 1)
-
-        mutation = MutationProposal(
-            x_dim,
-            operators=self.operators,
-            terminal_probability=self.terminal_probability,
-            constant_probability=constant_prob,
-            command_probability=self.command_probability,
-            node_probability=self.node_probability,
-            parameter_probability=self.parameter_probability,
-            prune_probability=self.prune_probability,
-            fork_probability=self.fork_probability,
-            repeat_mutation_probability=self.repeat_mutation_probability,
-        )
-
-        # Generate crossover pool
-        pool = set()
-        while len(pool) < self.crossover_pool_size:
-            pool.add(generator())
-        crossover = CrossoverProposal(list(pool))
-
-        # Create combined proposal
-        return RandomChoiceProposal(
-            [mutation, crossover],
-            [self.mutation_prob, self.crossover_prob],
-            self.exclusive,
-        )
 
     def fit(self, X, y):
         """
@@ -398,17 +408,41 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
 
         # Set up the sampling config
         x_dim = X.shape[1]
+        bingo_config = BingoConstructionConfig.from_attributes(self)
 
         # Create generator, proposal, and likelihood
-        generator = self._get_generator(x_dim)
-        proposal = self._get_proposal(x_dim, generator)
-        likelihood = LaplaceNmll(X, y)
+        generator = build_agraph_generator(x_dim, self.operators, bingo_config)
+        prior = build_prior(
+            self.prior,
+            self.prior_params,
+            operators=self.operators,
+            x_dim=x_dim,
+            bingo_config=bingo_config,
+            num_mcmc_samples=self.num_mcmc_samples,
+            target_ess=self.target_ess,
+            max_time=self.max_time,
+            max_equation_evals=self.max_equation_evals,
+            random_state=self.random_state,
+        )
+        proposal = build_agraph_proposal(
+            x_dim,
+            self.operators,
+            generator,
+            bingo_config,
+            default_crossover_pool_size=self.num_particles,
+        )
+        likelihood = LaplaceNmll(
+            X,
+            y,
+            opt_restarts=self.opt_restarts,
+            param_init_bounds=self.param_init_bounds,
+        )
 
         # Run sampling
         models, likelihoods, phis = sample(
             likelihood,
             proposal,
-            generator,
+            prior,
             max_time=self.max_time,
             max_equation_evals=self.max_equation_evals,
             seed=self.random_state,
@@ -469,7 +503,7 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
             )
 
         # Use the best model for prediction
-        prediction = self.best_model_.evaluate_equation_at(X).flatten()
+        prediction = self.best_model_.expression.predict(X)
         return prediction
 
     def score(self, X, y, sample_weight=None):

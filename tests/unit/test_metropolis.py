@@ -14,10 +14,12 @@ def dummy_likelihood(x):
 def metropolis(mocker):
     mock_likelihood = dummy_likelihood
     mock_proposal = mocker.Mock()
+    mock_prior = mocker.Mock()
+    mock_prior.logpdf = mocker.Mock(side_effect=lambda inputs: np.ones(len(inputs)))
     return Metropolis(
         likelihood=mock_likelihood,
         proposal=mock_proposal,
-        prior=None,
+        prior=mock_prior,
         multiprocess=False,
     )
 
@@ -98,6 +100,44 @@ def test_smc_metropolis(mocker, metropolis):
 def test_smc_metropolis_accepts_cov_kwarg(metropolis):
     sig = inspect.signature(metropolis.smc_metropolis)
     assert "cov" in sig.parameters
+
+
+def test_smc_metropolis_forwards_cached_log_likes(mocker, metropolis):
+    inputs = np.array([[DummyGraph(1)], [DummyGraph(2)]], dtype=object)
+    log_likes = np.array([[3.0], [4.0]])
+    init = mocker.patch.object(
+        metropolis,
+        "_initialize_probabilities",
+        return_value=(np.array([0, 0]), log_likes),
+    )
+    mocker.patch.object(
+        metropolis,
+        "_perform_mcmc_step",
+        side_effect=lambda inputs, a, b, c: (inputs, b, None, None),
+    )
+
+    _, out_log_like = metropolis.smc_metropolis(inputs, 1, None, log_likes)
+
+    init.assert_called_once_with(inputs, log_likes)
+    assert np.array_equal(out_log_like, log_likes)
+
+
+def test_smc_metropolis_evaluates_log_likes_when_not_cached(mocker, metropolis):
+    inputs = np.array([[DummyGraph(1)]], dtype=object)
+    init = mocker.patch.object(
+        metropolis,
+        "_initialize_probabilities",
+        return_value=(np.array([0]), np.array([[1.0]])),
+    )
+    mocker.patch.object(
+        metropolis,
+        "_perform_mcmc_step",
+        side_effect=lambda inputs, a, b, c: (inputs, b, None, None),
+    )
+
+    metropolis.smc_metropolis(inputs, 1, None)
+
+    init.assert_called_once_with(inputs, None)
 
 
 def test_proposal_applies_equ_proposal_elementwise():

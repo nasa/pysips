@@ -51,16 +51,31 @@ last saved state if the checkpoint file exists when sampling begins.
 # pylint: disable=R0913,R0917
 import numpy as np
 from smcpy import VectorMCMCKernel, AdaptiveSampler, FixedTimeSampler, MaxStepSampler
-from smcpy.utils.storage import PickleStorage
+from smcpy.utils.storage import InMemoryStorage, PickleStorage
 
 from .metropolis import Metropolis
-from .prior import Prior
+
+
+class _SingleStepStorage(InMemoryStorage):
+    """In-memory storage that only retains the most recent step.
+
+    smcpy's default InMemoryStorage accumulates every intermediate SMC
+    step, each containing num_particles AGraph objects.  For large
+    populations this causes significant memory growth during sampling.
+    Since pysips only needs the final population, this subclass discards
+    earlier steps on each save.
+    """
+
+    def save_step(self, step):
+        self._step_list = [step]
+        self._phi_sequence.append(step.attrs["phi"])
+        self._mut_ratio_sequence.append(step.attrs["mutation_ratio"])
 
 
 def sample(
     likelihood,
     proposal,
-    generator,
+    prior,
     max_time=None,
     max_equation_evals=None,
     multiprocess=False,
@@ -84,9 +99,9 @@ def sample(
     proposal : callable
         Function that proposes new parameter values given a current value.
         Used in the Metropolis-Hastings MCMC steps.
-    generator : callable
-        Function that generates initial parameter values when called with no
-        arguments. Should return hashable values for uniqueness tracking.
+    prior : Prior
+        Custom prior distribution to use for sampling. Must implement the
+        rvs() method for generating samples and logpdf() for computing log-probabilities.
     max_time : float, optional
         Maximum compute time limit for the sampling, in seconds (default no time limit).
     max_equation_evals : int, optional
@@ -112,8 +127,8 @@ def sample(
     -------
     models : list
         List of parameter values from the final SMC population.
-    likelihoods : list
-        List of likelihood values corresponding to each model in the final population.
+    log_likes : list
+        List of log-likelihood values from the final SMC step for each model.
     phis : list
         List of phi values (tempering parameters) from the SMC sequence.
 
@@ -125,21 +140,30 @@ def sample(
     >>> def proposal_func(x):
     ...     return x + np.random.normal(0, 0.5)
     >>>
-    >>> def generator_func():
-    ...     return np.random.uniform(-10, 10)
+    >>> class MyCustomPrior(SamplablePrior):
+    ...     def __init__(self, my_param, **kwargs):
+    ...         x_dim = 1
+    ...         operators = [2, 3, 4]  # Example operator codes
+    ...         super().__init__(x_dim=x_dim, operators=operators, **kwargs)
+    ...         self.my_param = my_param
+    ...
+    ...     def _logpdf_single(self, agraph):
+    ...         # Custom log-probability calculation based on agraph and my_param
+    ...         return -compute_some_metric(agraph, self.my_param)
     >>>
+    >>> prior = MyCustomPrior(my_param=0.5, num_particles=100)
     >>> # Basic sampling without checkpointing
-    >>> models, likes, phis = sample(likelihood_func, proposal_func, generator_func)
+    >>> models, likes, phis = sample(likelihood_func, proposal_func, prior=prior)
     >>> print(f"Sampled {len(models)} models")
     >>>
     >>> # Sampling with checkpointing
-    >>> models, likes, phis = sample(likelihood_func, proposal_func, generator_func,
-    ...                              checkpoint_file="progress.pkl")
+    >>> models, likes, phis = sample(likelihood_func, proposal_func,
+    ...                              prior=prior, checkpoint_file="progress.pkl")
     >>> print(f"Checkpointed sampling completed")
     >>>
     >>> # Sampling with max equation evaluations limit
-    >>> models, likes, phis = sample(likelihood_func, proposal_func, generator_func,
-    ...                              max_equation_evals=10000)
+    >>> models, likes, phis = sample(likelihood_func, proposal_func,
+    ...                              prior=prior, max_equation_evals=10000)
     >>> print(f"Sampling completed with evaluation limit")
 
     Notes
@@ -166,7 +190,7 @@ def sample(
     return run_smc(
         likelihood,
         proposal,
-        generator,
+        prior,
         max_time,
         max_equation_evals,
         multiprocess,
@@ -180,7 +204,7 @@ def sample(
 def run_smc(
     likelihood,
     proposal,
-    generator,
+    prior,
     max_time,
     max_equation_evals,
     multiprocess,
@@ -202,8 +226,9 @@ def run_smc(
         Function that computes the likelihood of a given parameter value.
     proposal : callable
         Function that proposes new parameter values in MCMC steps.
-    generator : callable
-        Function that generates unique initial parameter values.
+    prior : Prior, optional
+        Custom prior distribution to use for sampling. If None, an
+        ImproperUniformPrior with the provided generator will be used.
     max_time : float, None
         Maximum compute time limit for the sampling, in seconds. None value indicates
         no time limit.
@@ -228,9 +253,8 @@ def run_smc(
     -------
     models : list
         Parameter values from the final SMC population, converted to list format.
-    likelihoods : list
-        Likelihood values for each model in the final population, computed
-        fresh to ensure consistency.
+    log_likes : list
+        Log-likelihood values from the final SMC step for each model.
     phis : list
         Phi values (tempering parameters) from the SMC sequence.
 
@@ -247,23 +271,30 @@ def run_smc(
     - If max_equation_evals is specified (and max_time is not), MaxStepSampler is used
     - If neither is specified, AdaptiveSampler is used
     """
-    kernel = _create_mcmc_kernel(likelihood, proposal, generator, multiprocess, rng)
+    kernel = _create_mcmc_kernel(likelihood, proposal, prior, multiprocess, rng)
 
-    # Execute sampling with or without checkpointing
+    # Execute sampling with or without checkpointing.
+    # _SingleStepStorage keeps only the latest step in memory, avoiding
+    # unbounded growth from accumulating all intermediate populations.
     if checkpoint_file is None:
-        steps, phis = _smc_call(max_time, max_equation_evals, kwargs, kernel, show_progress_bar)
+        with _SingleStepStorage():
+            final_step, phis = _smc_call(
+                max_time, max_equation_evals, kwargs, kernel, show_progress_bar
+            )
     else:
         with PickleStorage(checkpoint_file):
-            steps, phis = _smc_call(max_time, max_equation_evals, kwargs, kernel, show_progress_bar)
+            final_step, phis = _smc_call(
+                max_time, max_equation_evals, kwargs, kernel, show_progress_bar
+            )
 
-    models = steps[-1].params[:, 0].tolist()
-    likelihoods = [likelihood(c) for c in models]  # fit final pop of equ
+    models = final_step.params[:, 0].tolist()
+    log_likes = final_step.log_likes.ravel().tolist()
+    del final_step
 
-    return models, likelihoods, phis
+    return models, log_likes, phis
 
 
-def _create_mcmc_kernel(likelihood, proposal, generator, multiprocess, rng):
-    prior = Prior(generator)
+def _create_mcmc_kernel(likelihood, proposal, prior, multiprocess, rng):
     mcmc = Metropolis(
         likelihood=likelihood,
         proposal=proposal,
@@ -281,12 +312,14 @@ def _smc_call(max_time, max_equation_evals, kwargs, kernel, show_progress_bar):
         max_steps = max_equation_evals // (
             kwargs["num_particles"] * kwargs["num_mcmc_samples"]
         )
-        smc = MaxStepSampler(kernel, max_steps=max_steps, show_progress_bar=show_progress_bar)
+        smc = MaxStepSampler(
+            kernel, max_steps=max_steps, show_progress_bar=show_progress_bar
+        )
     else:
         smc = AdaptiveSampler(kernel, show_progress_bar=show_progress_bar)
 
     # pylint: disable=W0212
     smc._mutator._compute_cov = False  # hack to bypass covariance calc on obj
-    steps, _ = smc.sample(**kwargs)
+    smc.sample(**kwargs)
     phis = smc.phi_sequence
-    return steps, phis
+    return smc.step, phis

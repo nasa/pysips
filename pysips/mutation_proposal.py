@@ -62,7 +62,7 @@ at initialization.
 """
 
 import numpy as np
-from bingo.symbolic_regression import (
+from bingo.expressions import (
     ComponentGenerator,
     AGraphMutation,
 )
@@ -116,10 +116,12 @@ class MutationProposal:
     ):
         self._rng = np.random.default_rng(seed)
 
+        random_kwargs = {} if seed is None else {"random_state": seed}
         component_generator = ComponentGenerator(
             input_x_dimension=x_dim,
             terminal_probability=terminal_probability,
             constant_probability=constant_probability,
+            **random_kwargs,
         )
         for comp in operators:
             component_generator.add_operator(comp)
@@ -131,6 +133,7 @@ class MutationProposal:
             parameter_probability,
             prune_probability,
             fork_probability,
+            **random_kwargs,
         )
         self._repeat_mutation_prob = repeat_mutation_probability
 

@@ -47,7 +47,7 @@ make clean
 
 ## Automatic Deployment
 
-The documentation is automatically built and deployed to GitHub Pages when changes are pushed to the `main` branch. The workflow is defined in `.github/workflows/docs.yml`.
+The `Documentation` check in `.github/workflows/validate.yml` builds the documentation on every pull request and on pushes to `develop` and `main`. After `Validate` succeeds for a push to `main`, `.github/workflows/docs.yml` deploys that build to GitHub Pages. See `ci.md` for every CI check and how to reproduce it.
 
 ### Workflow Behavior
 

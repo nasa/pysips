@@ -2,14 +2,16 @@ import argparse
 from pathlib import Path
 import numpy as np
 import h5py
+import pytest
 
 from pysips.laplace_nmll import LaplaceNmll
 from pysips.mutation_proposal import MutationProposal
 from pysips.crossover_proposal import CrossoverProposal
 from pysips.random_choice_proposal import RandomChoiceProposal
+from pysips.priors import ImproperUniformPrior, BMSPrior
 from pysips.sampler import sample
 
-from bingo.symbolic_regression import ComponentGenerator, AGraphGenerator
+from bingo.expressions import ComponentGenerator, AGraphGenerator
 
 
 def get_proposal(
@@ -50,7 +52,7 @@ def get_proposal(
     pool = set()
     while len(pool) < crossover_pool_size:
         pool.add(generator())
-    crossover = CrossoverProposal(list(pool))
+    crossover = CrossoverProposal(list(pool), agraph_size=max_complexity)
 
     proposal = RandomChoiceProposal(
         [mutation, crossover], [mutation_prob, crossover_prob], exclusuive
@@ -67,8 +69,6 @@ def get_generator(
     max_complexity=48,
     **kwargs,
 ):
-    USE_PYTHON = True
-    USE_SIMPLIFICATION = True
     component_generator = ComponentGenerator(
         input_x_dimension=X_dim,
         terminal_probability=terminal_probability,
@@ -78,21 +78,25 @@ def get_generator(
         component_generator.add_operator(comp)
     generator = AGraphGenerator(
         max_complexity,
+        max_complexity,
         component_generator,
-        use_python=USE_PYTHON,
-        use_simplification=USE_SIMPLIFICATION,
     )
 
     return generator
 
 
-def test_basic_end_to_end():
-
+@pytest.fixture
+def test_data():
     n_pts = 21
     X = np.c_[np.linspace(0, 2 * np.pi, n_pts)]
     y = (np.sin(X) * 2 + 4).flatten() + np.random.default_rng(34).normal(0, 0.5, n_pts)
+    return X, y
 
-    config = {
+
+@pytest.fixture
+def config(test_data):
+    X, y = test_data
+    return {
         "X_dim": X.shape[1],
         "constant_probability": 1 / (X.shape[1] + 1),
         "operators": ["+", "*"],
@@ -115,13 +119,52 @@ def test_basic_end_to_end():
         "target_ess": 0.8,
     }
 
-    likelihood = LaplaceNmll(X, y)
-    generator = get_generator(**config)
-    proposal = get_proposal(**config)
+
+@pytest.fixture
+def generator(config):
+    return get_generator(**config)
+
+
+@pytest.fixture
+def proposal(config):
+    return get_proposal(**config)
+
+
+@pytest.fixture
+def likelihood(test_data):
+    X, y = test_data
+    return LaplaceNmll(X, y)
+
+
+def test_basic_end_to_end_improper_uniform_prior(
+    generator, likelihood, proposal, config
+):
+    prior = ImproperUniformPrior(generator)
     models, likelihoods, phis = sample(
         likelihood,
         proposal,
-        generator,
+        prior,
+        seed=34,
+        kwargs={
+            "num_particles": config["num_particles"],
+            "num_mcmc_samples": config["num_mcmc_samples"],
+            "target_ess": config["target_ess"],
+        },
+    )
+
+
+def test_basic_end_to_end_bms_prior(likelihood, proposal, test_data, config):
+    X, _ = test_data
+    prior = BMSPrior(
+        weights={2: 1.0, 4: 0.5},
+        squared_weights={2: 1.0, 4: 0.25},
+        x_dim=X.shape[1],
+        max_complexity=config["max_complexity"],
+    )
+    models, likelihoods, phis = sample(
+        likelihood,
+        proposal,
+        prior,
         seed=34,
         kwargs={
             "num_particles": config["num_particles"],

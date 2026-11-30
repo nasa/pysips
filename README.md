@@ -31,6 +31,10 @@ PySIPS implements a Sequential Monte Carlo (SMC) framework for Bayesian symbolic
 pip install pysips
 ```
 
+Requires Python 3.11 or newer. PySIPS currently depends on the
+`bingo-nasa` 0.6.0 release candidate (`bingo-nasa>=0.6.0rc3`), which pip
+installs automatically.
+
 ## Example Usage
 
 ```python
@@ -86,6 +90,83 @@ Number of unique models sampled: 32
 - Access to the full posterior distribution over expressions
 - Compatible with scikit-learn's API for easy integration into ML pipelines
 - Uncertainty quantification for symbolic regression results
+
+## Built-in Priors
+
+`PysipsRegressor` supports built-in prior strings through the `prior` and
+`prior_params` interface.
+
+- `uniform`: improper uniform prior over generated expressions
+- `bms`: pre-fit BMS prior, default corpus `benchmark`
+- `katz`: pre-fit Katz prior, default corpus `benchmark`; set
+  `prior_params={"fit_if_missing": True}` to fit on demand when no
+  pre-fit model is available
+- `size_calibrated_uniform`, `size_calibrated_katz`, `size_calibrated_bms`:
+  size-calibrated variants backed by shipped pre-built artifacts (see below);
+  expression size is the tree node count (`tree_complexity`)
+
+Common built-in defaults:
+
+- `prior_params["corpus"]` defaults to `benchmark`
+- `prior_params["n"]` defaults to `2` for Katz
+- `prior_params["fit_if_missing"]` defaults to `False` for plain Katz only
+- `prior_params["floor_log_prob"]` defaults to `-inf` for size-calibrated priors
+
+### Shipped configurations
+
+Plain `bms` and `katz` priors work with any operators and input dimension:
+
+| Prior | Corpus | Settings |
+|---|---|---|
+| `bms` | `benchmark`, `wikipedia` | – |
+| `katz` | `benchmark` | `n` = 2, 3 |
+| `katz` | `wikipedia` | `n` = 1, 2, 3 |
+| `katz` | `all_unique` | `n` = 2, 3 |
+| `katz` | `am_weighted_all` | `n` = 2 |
+
+Size-calibrated priors need a calibration table that matches the requested
+corpus, operator set, and input dimension (`X.shape[1]`) exactly:
+
+| Prior | Corpus | Operators | Input dims |
+|---|---|---|---|
+| `size_calibrated_uniform` | `benchmark` | `+ - * / sqrt exp log sin cos tanh` | 3, 4, 5 |
+| `size_calibrated_katz` | `benchmark` | `+ - * / sqrt exp log sin cos tanh` | 3, 4, 5 |
+| `size_calibrated_katz` | `am_weighted_all` | `+ - * / pow sqrt \| exp log` | 4 |
+
+Limitations:
+
+- Size-calibrated Katz tables were calibrated with `n=2`; other `n` values
+  raise an error.
+- No BMS calibration is shipped, so `size_calibrated_bms` raises an error
+  unless you generate and review one with `pysips-fit-zk`.
+- Calibrations were fit with `max_complexity=48` (the regressor and prior default).
+  Other values are allowed but may shift the realized size distribution.
+- Other corpora, operator sets, or input dimensions raise an error naming the
+  expected artifact; use `pysips-fit-zk` for custom setups.
+
+### Fitting Size-Calibrated Priors
+
+The installed `pysips-fit-zk` CLI replaces the removed
+`fit_size_calibrated_prior()` API and its analytical/hybrid/MC estimators.
+It fits one configuration using actual PySIPS SMC samples, pooling raw size
+counts from independent parallel runs before each head/linear-tail update.
+
+```bash
+pysips-fit-zk --base-prior uniform --corpus benchmark \
+  --operators '+,-,*,/,sin,cos' --x-dim 3 \
+  --sample-size 1000 --sample-splits 2 --n-iters 5 --random-state 0 \
+  --output-dir ./prior-fit-review --plots
+```
+
+This is a bounded usage example, not a production-quality fitting budget.
+Plotting requires `pip install 'pysips[fitting-plots]'`; omit `--plots` for no
+plotting dependency. `--diagnostics` saves fitting history without plots.
+Outputs never overwrite an existing run directory or write into shipped data.
+The cold start defaults to `log Z_k = 0` with zero head/tail slopes. Missing
+histograms are generated automatically from the named Corpus and saved only in
+the run directory; existing histograms are reused.
+See the [fitting guide](docs/fitting-priors.rst) for prepared inputs, artifact
+meaning, numerical controls, and the required review before promotion.
 
 ## Citation
 
