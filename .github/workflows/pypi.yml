@@ -1,65 +1,30 @@
 # roughly following https://packaging.python.org/en/latest/guides/publishing-package-distribution-releases-using-github-actions-ci-cd-workflows/
+#
+# Publishes only on tag pushes, using the distributions built and tested by
+# the Validate workflow for the tagged commit (no rebuild). Tag eligibility
+# and version gates are added by issue 07.
 
-name: Publish Python 🐍 distribution 📦 to PyPI and TestPyPI
+name: Publish Python 🐍 distribution 📦 to PyPI
 
-on: [push]
+on:
+  push:
+    tags:
+      - "*"
+
+permissions:
+  contents: read
 
 jobs:
-  pip_build_test:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository and submodules
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - name: Set up Python 3.x
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.x"
-      - name: Build using pip
-        run: |
-            python -m pip install --upgrade pip
-            pip install pytest pytest-mock
-            pip install -e .
-      - name: Testing the code with pytest
-        run: |
-            pytest tests/
-
-
-  build:
-    needs: pip_build_test
-    name: Build source distribution 📦
-    runs-on: ubuntu-latest
-    steps:
-    - name: Checkout repository and submodules
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-    - name: Set up Python 3.x
-      uses: actions/setup-python@v5
-      with:
-        python-version: "3.x"
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install build
-    - name: Build PyPI package
-      run: |
-        python -m build
-    - name: see whats in the dist
-      run: ls dist
-    - name: Upload dist
-      uses: actions/upload-artifact@v4
-      with:
-        name: python-package-dist
-        path: dist/*
+  validate:
+    name: validate
+    uses: ./.github/workflows/validate.yml
 
   publish-to-pypi:
     name: >-
       Publish Python 🐍 distribution 📦 to PyPI
-    if: startsWith(github.ref, 'refs/tags/')  # only publish to PyPI on tag pushes
+    if: startsWith(github.ref, 'refs/tags/')
     needs:
-    - build
+    - validate
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -68,11 +33,17 @@ jobs:
       id-token: write  # IMPORTANT: mandatory for trusted publishing
 
     steps:
-      - name: Download the dist
+      - name: Download the tested dist
         uses: actions/download-artifact@v4
         with:
-          name: python-package-dist
+          name: ${{ needs.validate.outputs.dist-artifact }}
           path: dist/
+
+      - name: Keep only the distributions
+        run: |
+          cat dist/PROVENANCE.txt dist/SHA256SUMS
+          (cd dist && sha256sum --check SHA256SUMS)
+          rm dist/PROVENANCE.txt dist/SHA256SUMS
 
       - name: Publish distribution 📦 to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
@@ -83,6 +54,7 @@ jobs:
       Sign the Python 🐍 distribution 📦 with Sigstore
       and upload them to GitHub Release
     needs:
+    - validate
     - publish-to-pypi
     runs-on: ubuntu-latest
 
@@ -91,11 +63,13 @@ jobs:
       id-token: write  # IMPORTANT: mandatory for sigstore
 
     steps:
-    - name: Download the dist
+    - name: Download the tested dist
       uses: actions/download-artifact@v4
       with:
-        name: python-package-dist
+        name: ${{ needs.validate.outputs.dist-artifact }}
         path: dist/
+    - name: Keep only the distributions
+      run: rm dist/PROVENANCE.txt dist/SHA256SUMS
     - name: Sign the dists with Sigstore
       uses: sigstore/gh-action-sigstore-python@v3.0.0
       with:
@@ -120,30 +94,3 @@ jobs:
         gh release upload
         '${{ github.ref_name }}' dist/**
         --repo '${{ github.repository }}'
-
-
-  publish-to-testpypi:
-    name: Publish Python 🐍 distribution 📦 to TestPyPI
-    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'  # publish to testPyPI on main and develop branches
-    needs:
-      - build
-    runs-on: ubuntu-latest
-
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/p/pysips
-
-    permissions:
-      id-token: write  # IMPORTANT: mandatory for trusted publishing
-
-    steps:
-    - name: Download dist
-      uses: actions/download-artifact@v4
-      with:
-        name: python-package-dist
-        path: dist/
-    - name: Publish distribution 📦 to TestPyPI
-      uses: pypa/gh-action-pypi-publish@release/v1
-      with:
-        repository-url: https://test.pypi.org/legacy/
-        verbose: true

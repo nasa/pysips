@@ -102,6 +102,44 @@ def test_smc_metropolis_accepts_cov_kwarg(metropolis):
     assert "cov" in sig.parameters
 
 
+def test_smc_metropolis_forwards_cached_log_likes(mocker, metropolis):
+    inputs = np.array([[DummyGraph(1)], [DummyGraph(2)]], dtype=object)
+    log_likes = np.array([[3.0], [4.0]])
+    init = mocker.patch.object(
+        metropolis,
+        "_initialize_probabilities",
+        return_value=(np.array([0, 0]), log_likes),
+    )
+    mocker.patch.object(
+        metropolis,
+        "_perform_mcmc_step",
+        side_effect=lambda inputs, a, b, c: (inputs, b, None, None),
+    )
+
+    _, out_log_like = metropolis.smc_metropolis(inputs, 1, None, log_likes)
+
+    init.assert_called_once_with(inputs, log_likes)
+    assert np.array_equal(out_log_like, log_likes)
+
+
+def test_smc_metropolis_evaluates_log_likes_when_not_cached(mocker, metropolis):
+    inputs = np.array([[DummyGraph(1)]], dtype=object)
+    init = mocker.patch.object(
+        metropolis,
+        "_initialize_probabilities",
+        return_value=(np.array([0]), np.array([[1.0]])),
+    )
+    mocker.patch.object(
+        metropolis,
+        "_perform_mcmc_step",
+        side_effect=lambda inputs, a, b, c: (inputs, b, None, None),
+    )
+
+    metropolis.smc_metropolis(inputs, 1, None)
+
+    init.assert_called_once_with(inputs, None)
+
+
 def test_proposal_applies_equ_proposal_elementwise():
     equ_proposal = lambda x: x * 2
     m = Metropolis(prior=None, likelihood=lambda x: 0, proposal=equ_proposal)

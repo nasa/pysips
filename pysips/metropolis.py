@@ -88,7 +88,7 @@ class Metropolis(VectorMCMC):
         )
         self._is_multiprocess = multiprocess
 
-    def smc_metropolis(self, inputs, num_samples, cov=None):
+    def smc_metropolis(self, inputs, num_samples, cov=None, log_likes=None):
         """
         Parameters
         ----------
@@ -96,8 +96,10 @@ class Metropolis(VectorMCMC):
             model at which Markov chain initiates
         num_samples : int
             number of samples in the chain; includes burnin
+        log_likes : array-like, optional
+            Cached log likelihoods of ``inputs``; evaluated when not provided.
         """
-        log_priors, log_like = self._initialize_probabilities(inputs)
+        log_priors, log_like = self._initialize_probabilities(inputs, log_likes)
 
         for _ in range(num_samples):
 

@@ -21,7 +21,7 @@ dependencies = [
     "numpy",
     "scipy",
     "bingo-nasa>=0.6.0rc3",
-    "smcpy>=0.1.11",
+    "smcpy>=0.1.17",
     "scikit-learn",
     "sympy",
 ]
