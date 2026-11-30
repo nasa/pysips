@@ -408,21 +408,7 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
 
         # Set up the sampling config
         x_dim = X.shape[1]
-        bingo_config = BingoConstructionConfig(
-            max_complexity=self.max_complexity,
-            terminal_probability=self.terminal_probability,
-            constant_probability=self.constant_probability,
-            command_probability=self.command_probability,
-            node_probability=self.node_probability,
-            parameter_probability=self.parameter_probability,
-            prune_probability=self.prune_probability,
-            fork_probability=self.fork_probability,
-            repeat_mutation_probability=self.repeat_mutation_probability,
-            crossover_pool_size=self.crossover_pool_size,
-            mutation_prob=self.mutation_prob,
-            crossover_prob=self.crossover_prob,
-            exclusive=self.exclusive,
-        )
+        bingo_config = BingoConstructionConfig.from_attributes(self)
 
         # Create generator, proposal, and likelihood
         generator = build_agraph_generator(x_dim, self.operators, bingo_config)

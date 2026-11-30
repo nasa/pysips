@@ -255,7 +255,7 @@ def load_z_k(
     return {int(k): v for k, v in data["log_z_k"].items()}
 
 
-def load_prebuilt_size_calibrated(
+def load_prebuilt_size_calibrated(  # pylint: disable=too-many-arguments
     artifact_family: str,
     canonical_operator_ids: list,
     resolved_x_dim: int,

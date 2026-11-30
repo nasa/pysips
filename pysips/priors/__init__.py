@@ -26,8 +26,8 @@ from .samplable_prior import SamplablePrior
 from .bms_prior import BMSPrior, load_bms_weights
 from .bms_fitting import fit_bms_prior
 from .katz_backoff import KatzBackoffModel, KatzBackoffTreeModel
-from .katz_prior import KatzPrior, load_katz_model, save_katz_model
-from .katz_fitting import fit_katz_model, fit_katz_prior
+from .katz_prior import KatzPrior, fit_katz_prior, load_katz_model, save_katz_model
+from .katz_fitting import fit_katz_model
 from .data.load_corpus import load_corpus
 from .size_calibrated_prior import SizeCalibratedPrior
 

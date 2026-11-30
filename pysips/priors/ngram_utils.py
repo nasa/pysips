@@ -58,7 +58,7 @@ def _unwrap(agraph):
     return agraph
 
 
-def extract_phrases(
+def extract_phrases(  # pylint: disable=too-many-locals
     agraph: AGraphExpression, n: int
 ) -> Tuple[List[Tuple[int, ...]], List[Tuple[int, ...]]]:
     """Extract Katz back-off phrases from an AGraph expression tree.

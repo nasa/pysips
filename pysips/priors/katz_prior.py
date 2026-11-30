@@ -10,7 +10,7 @@ under either the "left/only" or "right-given-left" Katz back-off model.
 
 The prior supports SMC sampling via :meth:`rvs` inherited from
 :class:`~pysips.priors.samplable_prior.SamplablePrior`. Fit a prior
-to a corpus via :func:`~pysips.priors.katz_fitting.fit_katz_prior`,
+to a corpus via :func:`fit_katz_prior`,
  or use :func:`load_katz_model` to load a pre-fit model (or fit
  one on demand).
 
@@ -36,7 +36,6 @@ from bingo.expressions.agraph.pyagraph import (
     ARCCOS,
     ARCSIN,
     ARCTAN,
-    CONSTANT,
     COS,
     COSH,
     CUBE,
@@ -54,7 +53,6 @@ from bingo.expressions.agraph.pyagraph import (
     SUBTRACTION,
     TAN,
     TANH,
-    VARIABLE,
 )
 
 from .katz_backoff import KatzBackoffTreeModel
@@ -114,7 +112,7 @@ class KatzPrior(SamplablePrior):
     ----------
     model : KatzBackoffTreeModel
         Fitted pair of Katz models. Use
-        :func:`~pysips.priors.katz_fitting.fit_katz_prior` or
+        :func:`fit_katz_prior` or
         :func:`load_katz_model` to obtain one.
     operators : list of int, optional
         Operator IDs to use for generation during SMC sampling. If
@@ -279,3 +277,33 @@ def save_katz_model(model: KatzBackoffTreeModel, path) -> None:
     """Save a :class:`KatzBackoffTreeModel` to JSON on disk."""
     with open(path, "w", encoding="utf-8") as f:
         json.dump(model.to_dict(), f, indent=2)
+
+
+def fit_katz_prior(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    agraphs: List[AGraphExpression],
+    n: int = 2,
+    x_dim: Optional[int] = None,
+    extra_operators: Optional[List[int]] = None,
+    k: int = 0,
+    unigram_smoothing: float = 0.0,
+    min_alpha: float = 0.0,
+    min_backoff_mass: float = 0.0,
+    **prior_kwargs,
+):
+    """Fit a Katz model and wrap it in a :class:`KatzPrior`.
+
+    Convenience wrapper combining :func:`fit_katz_model` with
+    :class:`KatzPrior` construction.
+    """
+    from .katz_fitting import fit_katz_model  # pylint: disable=import-outside-toplevel
+
+    model = fit_katz_model(
+        agraphs=agraphs,
+        n=n,
+        extra_operators=extra_operators,
+        k=k,
+        unigram_smoothing=unigram_smoothing,
+        min_alpha=min_alpha,
+        min_backoff_mass=min_backoff_mass,
+    )
+    return KatzPrior(model=model, x_dim=x_dim, **prior_kwargs)

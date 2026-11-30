@@ -12,6 +12,10 @@ Install PySIPS using pip:
 
    pip install pysips
 
+Requires Python 3.11 or newer. PySIPS currently depends on the
+``bingo-nasa`` 0.6.0 release candidate (``bingo-nasa>=0.6.0rc3``), which pip
+installs automatically.
+
 Basic Usage
 -----------
 

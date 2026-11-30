@@ -85,7 +85,8 @@ class SizeCalibratedPrior(SamplablePrior):
         if self.base_prior is None:
             log_base = 0.0
         else:
-            log_base = self.base_prior._logpdf_single(agraph)
+            # Composes with the SamplablePrior single-expression hook.
+            log_base = self.base_prior._logpdf_single(agraph)  # pylint: disable=protected-access
 
         return log_corpus + log_base - log_zk
 

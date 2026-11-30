@@ -126,6 +126,41 @@ def _update_weights(
     return weights
 
 
+def _initial_weight_table(
+    initial: Optional[Union[float, Dict[int, float]]],
+    initial_weight_value: float,
+    target_freq: Dict[int, float],
+) -> Dict[int, float]:
+    """Build a weight table with explicit entries for every target operator."""
+    if initial is None or isinstance(initial, dict):
+        default_value = initial_weight_value
+    else:
+        default_value = float(initial)
+
+    table: Dict[int, float] = defaultdict(lambda: default_value)
+    if isinstance(initial, dict):
+        table.update(initial)
+    for op in target_freq:
+        _ = table[op]  # Access to create key in defaultdict
+    return table
+
+
+def _clip_squared_weights(
+    weights: Dict[int, float],
+    squared_weights: Dict[int, float],
+    positivity_clipping: int,
+) -> None:
+    """Clip squared weights in place to keep operator Energy non-negative."""
+    if positivity_clipping == 0:
+        for op in squared_weights:
+            squared_weights[op] = max(0.0, squared_weights[op])
+    elif positivity_clipping > 0:
+        # Ensure operator Energy is non-negative at the specified frequency level
+        for op in squared_weights:
+            min_sq_weight = -(weights[op] / positivity_clipping)
+            squared_weights[op] = max(min_sq_weight, squared_weights[op])
+
+
 # pylint: disable=too-many-arguments, too-many-positional-arguments, too-many-locals
 def fit_bms_prior(
     agraphs: List[AGraphExpression],
@@ -179,8 +214,9 @@ def fit_bms_prior(
     terminals : {"include", "exclude", "combine"}, optional
         How to handle terminal nodes in counting. Default is "exclude".
     squared_weights_positivity_clipping : int, optional
-        How to handle negative squared weights after update. Default is 0 (clip squared weights to 0).
-        Higher values will ensure that operator Energy is non-negative at the specified frequency level.
+        How to handle negative squared weights after update. Default is 0
+        (clip squared weights to 0). Higher values will ensure that operator
+        Energy is non-negative at the specified frequency level.
     verbose : bool, optional
         If True, print progress during fitting. Default is False.
     **kwargs
@@ -232,49 +268,14 @@ def fit_bms_prior(
             {OPERATOR_NAMES[op][-1]: target_freq[op] for op in operators},
         )
 
-    # Initialize weights
-    if initial_weights is None:
-        default_value = initial_weight_value
-    elif isinstance(initial_weights, dict):
-        default_value = initial_weight_value
-    else:
-        default_value = float(initial_weights)
-
-    weights: Dict[int, float] = defaultdict(lambda: default_value)
-
-    if isinstance(initial_weights, dict):
-        for op, val in initial_weights.items():
-            weights[op] = val
-
-    # Ensure all target operators have explicit weight entries
-    for op in target_freq.keys():
-        _ = weights[op]  # Access to create key in defaultdict
-
-    # Initialize squared weights
-    if initial_squared_weights is None:
-        if initial_weights is None:
-            sq_default_value = initial_weight_value
-        elif isinstance(initial_weights, dict):
-            sq_default_value = initial_weight_value
-        else:
-            sq_default_value = float(initial_weights)
-
-        squared_weights: Dict[int, float] = defaultdict(lambda: sq_default_value)
-
-        if isinstance(initial_weights, dict):
-            for op, val in initial_weights.items():
-                squared_weights[op] = val
-    elif isinstance(initial_squared_weights, dict):
-        squared_weights = defaultdict(lambda: initial_weight_value)
-        for op, val in initial_squared_weights.items():
-            squared_weights[op] = val
-    else:
-        sq_value = float(initial_squared_weights)
-        squared_weights = defaultdict(lambda: sq_value)
-
-    # Ensure all target operators have explicit squared weight entries
-    for op in target_sq_freq.keys():
-        _ = squared_weights[op]
+    weights = _initial_weight_table(
+        initial_weights, initial_weight_value, target_freq
+    )
+    squared_weights = _initial_weight_table(
+        initial_weights if initial_squared_weights is None else initial_squared_weights,
+        initial_weight_value,
+        target_sq_freq,
+    )
 
     history: List[Dict[str, Any]] = []
 
@@ -330,16 +331,9 @@ def fit_bms_prior(
             target_sq_freq, measured_sq_freq, squared_weights, learning_rate
         )
 
-        # Clip squared weights to be non-negative
-        if squared_weights_positivity_clipping == 0:
-            for op in squared_weights:
-                squared_weights[op] = max(0.0, squared_weights[op])
-        elif squared_weights_positivity_clipping > 0:
-            # Ensure operator Energy is non-negative at the specified frequency level
-            for op in squared_weights:
-                min_sq_weight = -(weights[op] / squared_weights_positivity_clipping)
-                # min_sq_weight = min(min_sq_weight, 1e-5)
-                squared_weights[op] = max(min_sq_weight, squared_weights[op])
+        _clip_squared_weights(
+            weights, squared_weights, squared_weights_positivity_clipping
+        )
 
     # Create final prior with fitted weights
     final_prior = BMSPrior(

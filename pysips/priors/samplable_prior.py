@@ -206,21 +206,7 @@ class SamplablePrior(ABC):
 
         seed = random_state if random_state is not None else self.random_state
         rng = np.random.default_rng(seed) if seed is not None else None
-        bingo_config = BingoConstructionConfig(
-            max_complexity=self.max_complexity,
-            terminal_probability=self.terminal_probability,
-            constant_probability=self.constant_probability,
-            command_probability=self.command_probability,
-            node_probability=self.node_probability,
-            parameter_probability=self.parameter_probability,
-            prune_probability=self.prune_probability,
-            fork_probability=self.fork_probability,
-            repeat_mutation_probability=self.repeat_mutation_probability,
-            crossover_pool_size=self.crossover_pool_size,
-            mutation_prob=self.mutation_prob,
-            crossover_prob=self.crossover_prob,
-            exclusive=self.exclusive,
-        )
+        bingo_config = BingoConstructionConfig.from_attributes(self)
 
         # Create generator and proposal
         generator = build_agraph_generator(

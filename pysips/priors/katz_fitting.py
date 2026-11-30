@@ -14,7 +14,7 @@ from .katz_backoff import KatzBackoffModel, KatzBackoffTreeModel
 from .ngram_utils import ROOT, collect_phrases, vocabulary
 
 
-def fit_katz_model(
+def fit_katz_model(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     agraphs: List[AGraphExpression],
     n: int = 2,
     extra_operators: Optional[List[int]] = None,
@@ -89,34 +89,4 @@ def fit_katz_model(
     return KatzBackoffTreeModel(left_model=left_model, right_model=right_model, n=n)
 
 
-def fit_katz_prior(
-    agraphs: List[AGraphExpression],
-    n: int = 2,
-    x_dim: Optional[int] = None,
-    extra_operators: Optional[List[int]] = None,
-    k: int = 0,
-    unigram_smoothing: float = 0.0,
-    min_alpha: float = 0.0,
-    min_backoff_mass: float = 0.0,
-    **prior_kwargs,
-):
-    """Fit a Katz model and wrap it in a :class:`KatzPrior`.
-
-    Convenience wrapper combining :func:`fit_katz_model` with
-    :class:`~pysips.priors.katz_prior.KatzPrior` construction.
-    """
-    from .katz_prior import KatzPrior  # pylint: disable=import-outside-toplevel
-
-    model = fit_katz_model(
-        agraphs=agraphs,
-        n=n,
-        extra_operators=extra_operators,
-        k=k,
-        unigram_smoothing=unigram_smoothing,
-        min_alpha=min_alpha,
-        min_backoff_mass=min_backoff_mass,
-    )
-    return KatzPrior(model=model, x_dim=x_dim, **prior_kwargs)
-
-
-__all__ = ["fit_katz_model", "fit_katz_prior", "ROOT"]
+__all__ = ["fit_katz_model", "ROOT"]

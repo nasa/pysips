@@ -44,8 +44,66 @@ Phrase = Tuple[Token, ...]
 Context = Tuple[Token, ...]
 
 
+def _least_squares_line(
+    xs: List[float], ys: List[float]
+) -> Optional[Tuple[float, float]]:
+    """Return ``(slope, intercept)``, or ``None`` for a degenerate fit."""
+    n = len(xs)
+    sum_x = sum(xs)
+    sum_y = sum(ys)
+    sum_xx = sum(x * x for x in xs)
+    sum_xy = sum(x * y for x, y in zip(xs, ys))
+    denom = n * sum_xx - sum_x * sum_x
+    if abs(denom) < 1e-12:
+        return None
+    slope = (n * sum_xy - sum_x * sum_y) / denom
+    return slope, (sum_y - slope * sum_x) / n
+
+
+def _simple_good_turing_discounts(freq_of_freq: Counter) -> Dict[int, float]:
+    """Return Simple Good-Turing discount factors keyed by observed count."""
+    rs = sorted(freq_of_freq.keys())
+    if not rs:
+        return {}
+    if len(rs) < 2:
+        # Cannot fit a regression with a single point; fall back
+        # to the raw count (no discounting).
+        return {r: 1.0 for r in rs}
+
+    # Step 1: Z_r averages N_r over the gap to its neighbours.
+    #
+    # Following Gale & Sampson (and the reference code):
+    #   Z_r = N_r / (0.5 * (r_next - r_prev))   for interior r
+    # with r_prev = 0 prepended for the first point, and
+    #   Z_r = N_r / (r_last - r_prev)           for the last point.
+    n = len(rs)
+    z_values = [0.0] * n
+    for idx, r in enumerate(rs):
+        r_prev = rs[idx - 1] if idx > 0 else 0
+        if idx < n - 1:
+            r_next = rs[idx + 1]
+            z_values[idx] = freq_of_freq[r] / (0.5 * (r_next - r_prev))
+        else:
+            # Final point: full distance back to r_prev (no halving).
+            z_values[idx] = freq_of_freq[r] / (r - r_prev)
+
+    # Step 2: log-linear regression on (log r, log Z_r).
+    fit = _least_squares_line(
+        [log(r) for r in rs], [log(z) for z in z_values]
+    )
+    if fit is None:
+        return {r: 1.0 for r in rs}
+    slope, intercept = fit
+
+    def smoothed(r: int) -> float:
+        return exp(slope * log(r) + intercept)
+
+    # Step 3: d = (r+1) S(r+1) / (r S(r)). No clipping.
+    return {r: (r + 1) * smoothed(r + 1) / (r * smoothed(r)) for r in rs}
+
+
 @dataclass
-class KatzBackoffModel:
+class KatzBackoffModel:  # pylint: disable=too-many-instance-attributes
     """A single Katz back-off distribution over phrases of variable order.
 
     Stores counts for phrases (and their shorter suffixes) up to
@@ -146,10 +204,10 @@ class KatzBackoffModel:
         for phrase in phrases:
             if not phrase:
                 continue
-            L = len(phrase)
-            max_obs_order = min(L, self.max_order)
+            phrase_len = len(phrase)
+            max_obs_order = min(phrase_len, self.max_order)
             for order in range(1, max_obs_order + 1):
-                sub = phrase[L - order :]
+                sub = phrase[phrase_len - order :]
                 self._phrase_counts[order][sub] += 1
                 context = sub[:-1]
                 word = sub[-1]
@@ -170,63 +228,12 @@ class KatzBackoffModel:
         (r S(r))`` for every observed ``r``. No switching rule, no
         clamping.
         """
-        self._discounts = {}
-        for order in range(1, self.max_order + 1):
-            freq_of_freq: Counter = Counter(self._phrase_counts[order].values())
-            discounts: Dict[int, float] = {}
-
-            rs = sorted(freq_of_freq.keys())
-            if not rs:
-                self._discounts[order] = discounts
-                continue
-            if len(rs) < 2:
-                # Cannot fit a regression with a single point; fall back
-                # to the raw count (no discounting).
-                for r in rs:
-                    discounts[r] = 1.0
-                self._discounts[order] = discounts
-                continue
-
-            # Step 1: Z_r averages N_r over the gap to its neighbours.
-            #
-            # Following Gale & Sampson (and the reference code):
-            #   Z_r = N_r / (0.5 * (r_next - r_prev))   for interior r
-            # with r_prev = 0 prepended for the first point, and
-            #   Z_r = N_r / (r_last - r_prev)           for the last point.
-            n = len(rs)
-            Z = [0.0] * n
-            for idx, r in enumerate(rs):
-                r_prev = rs[idx - 1] if idx > 0 else 0
-                if idx < n - 1:
-                    r_next = rs[idx + 1]
-                    Z[idx] = freq_of_freq[r] / (0.5 * (r_next - r_prev))
-                else:
-                    # Final point: full distance back to r_prev (no halving).
-                    Z[idx] = freq_of_freq[r] / (r - r_prev)
-
-            # Step 2: log-linear regression on (log r, log Z_r).
-            log_rs = [log(r) for r in rs]
-            log_Zs = [log(z) for z in Z]
-            sum_x = sum(log_rs)
-            sum_y = sum(log_Zs)
-            sum_xx = sum(x * x for x in log_rs)
-            sum_xy = sum(x * y for x, y in zip(log_rs, log_Zs))
-            denom = n * sum_xx - sum_x * sum_x
-            if abs(denom) < 1e-12:
-                for r in rs:
-                    discounts[r] = 1.0
-                self._discounts[order] = discounts
-                continue
-            slope = (n * sum_xy - sum_x * sum_y) / denom
-            intercept = (sum_y - slope * sum_x) / n
-
-            def S(r: int) -> float:
-                return exp(slope * log(r) + intercept)
-
-            # Step 3: d = (r+1) S(r+1) / (r S(r)). No clipping.
-            for r in rs:
-                discounts[r] = (r + 1) * S(r + 1) / (r * S(r))
-            self._discounts[order] = discounts
+        self._discounts = {
+            order: _simple_good_turing_discounts(
+                Counter(self._phrase_counts[order].values())
+            )
+            for order in range(1, self.max_order + 1)
+        }
 
     # ------------------------------------------------------------------ #
     # Probability evaluation                                              #
@@ -299,8 +306,14 @@ class KatzBackoffModel:
         if self.min_backoff_mass > 0.0 and beta < self.min_backoff_mass:
             beta = self.min_backoff_mass
 
-        # Denominator: 1 - sum_{seen} P_bo(w | shorter_context).
-        shorter_context = context[1:]
+        alpha = beta / self._backoff_denominator(context[1:], seen_words)
+        if self.min_alpha > 0.0 and alpha < self.min_alpha:
+            alpha = self.min_alpha
+        self._alpha_cache[cache_key] = alpha
+        return alpha
+
+    def _backoff_denominator(self, shorter_context: Context, seen_words) -> float:
+        """Return 1 - sum_{seen} P_bo(w | shorter_context)."""
         seen_pbo_sum = 0.0
         for w in seen_words:
             seen_pbo_sum += self._prob(shorter_context + (w,))
@@ -312,12 +325,7 @@ class KatzBackoffModel:
             denom = sum(self._prob(shorter_context + (w,)) for w in unseen)
             if denom <= 0.0:
                 denom = 1.0
-
-        alpha = beta / denom
-        if self.min_alpha > 0.0 and alpha < self.min_alpha:
-            alpha = self.min_alpha
-        self._alpha_cache[cache_key] = alpha
-        return alpha
+        return denom
 
     def _unigram_prob(self, word: Token) -> float:
         """Unigram probability (base case of recursion).
@@ -450,6 +458,7 @@ class KatzBackoffTreeModel:
         return total
 
     def to_dict(self) -> Dict:
+        """Return a plain-dict representation suitable for JSON/pickle."""
         return {
             "n": self.n,
             "left_model": self.left_model.to_dict(),
@@ -458,6 +467,7 @@ class KatzBackoffTreeModel:
 
     @classmethod
     def from_dict(cls, data: Dict) -> "KatzBackoffTreeModel":
+        """Reconstruct a fitted tree model from :meth:`to_dict` output."""
         return cls(
             left_model=KatzBackoffModel.from_dict(data["left_model"]),
             right_model=KatzBackoffModel.from_dict(data["right_model"]),

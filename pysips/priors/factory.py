@@ -6,7 +6,7 @@ from math import inf, isfinite, isinf
 from numbers import Real
 from typing import Any, Mapping, Optional, Sequence
 
-from bingo.expressions.agraph.component_generator import ComponentGenerator
+from bingo.expressions.agraph.pyagraph import OPERATOR_NAMES
 
 from ..bingo_construction import BingoConstructionConfig, build_agraph_generator
 from .bms_prior import BMSPrior, load_bms_weights
@@ -27,7 +27,7 @@ _KNOWN_PRIOR_STRINGS = {
 
 
 @dataclass(frozen=True)
-class PriorSpec:
+class PriorSpec:  # pylint: disable=too-many-instance-attributes
     """Normalized internal representation of a built-in prior request."""
 
     base_prior_key: str
@@ -41,7 +41,7 @@ class PriorSpec:
 
 
 @dataclass(frozen=True)
-class ResolutionContext:
+class ResolutionContext:  # pylint: disable=too-many-instance-attributes
     """Runtime context for resolving a concrete Prior."""
 
     original_operators: tuple[Any, ...]
@@ -55,7 +55,8 @@ class ResolutionContext:
     random_state: Optional[int]
 
 
-def build_prior(
+# Keyword-only settings mirror the regressor's public prior configuration.
+def build_prior(  # pylint: disable=too-many-arguments,too-many-locals
     prior,
     prior_params,
     *,
@@ -343,11 +344,18 @@ def _canonicalize_operator_ids(operators: Sequence[Any]) -> list[int]:
         if isinstance(operator, int):
             canonical_ids.append(operator)
         else:
-            canonical_ids.append(ComponentGenerator._operator_from_string(operator))
+            canonical_ids.append(_operator_id_from_name(operator))
     return sorted(canonical_ids)
 
 
-def _log_fields(
+def _operator_id_from_name(name) -> int:
+    for op_id, names in OPERATOR_NAMES.items():
+        if name in names:
+            return op_id
+    raise ValueError(f"Unknown operator name: {name!r}")
+
+
+def _log_fields(  # pylint: disable=too-many-arguments
     prior,
     params: Optional[Mapping[str, Any]],
     context: Optional[ResolutionContext],

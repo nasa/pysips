@@ -5,7 +5,7 @@ proposal operators so Prior Resolution and sampling setup can share one
 internal path.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Optional, Sequence
 
 import numpy as np
@@ -17,7 +17,7 @@ from .random_choice_proposal import RandomChoiceProposal
 
 
 @dataclass(frozen=True)
-class BingoConstructionConfig:
+class BingoConstructionConfig:  # pylint: disable=too-many-instance-attributes
     """Immutable bingo expression-generation and proposal settings."""
 
     max_complexity: int = 48
@@ -33,6 +33,11 @@ class BingoConstructionConfig:
     mutation_prob: float = 0.75
     crossover_prob: float = 0.25
     exclusive: bool = True
+
+    @classmethod
+    def from_attributes(cls, source) -> "BingoConstructionConfig":
+        """Build a config from same-named attributes on *source*."""
+        return cls(**{field.name: getattr(source, field.name) for field in fields(cls)})
 
 
 def _resolve_constant_probability(

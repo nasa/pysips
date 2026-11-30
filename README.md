@@ -31,6 +31,10 @@ PySIPS implements a Sequential Monte Carlo (SMC) framework for Bayesian symbolic
 pip install pysips
 ```
 
+Requires Python 3.11 or newer. PySIPS currently depends on the
+`bingo-nasa` 0.6.0 release candidate (`bingo-nasa>=0.6.0rc3`), which pip
+installs automatically.
+
 ## Example Usage
 
 ```python
