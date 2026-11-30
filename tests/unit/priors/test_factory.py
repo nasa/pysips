@@ -1,5 +1,7 @@
 """Tests for internal Prior Resolution in pysips.priors.factory."""
 
+import json
+import logging
 from unittest.mock import MagicMock
 
 import pytest
@@ -15,7 +17,27 @@ def _bingo_config(**overrides):
     return BingoConstructionConfig(**overrides)
 
 
-def test_build_prior_uniform_uses_shared_generator(mocker):
+def _assert_resolution_failure(caplog, error, level):
+    records = [
+        record for record in caplog.records
+        if record.name == "pysips.priors.resolution"
+    ]
+    assert len(records) == 1
+    record = records[0]
+    assert record.getMessage() == "prior_resolution_failed"
+    assert record.levelno == level
+    assert record.failure_type == type(error).__name__
+    if level == logging.ERROR:
+        assert record.exc_info is not None
+        assert record.exc_info[1] is error
+        assert record.exc_info[2] is not None
+    else:
+        assert record.exc_info is None
+    return record
+
+
+def test_build_prior_uniform_uses_shared_generator(mocker, caplog):
+    caplog.set_level(logging.INFO, logger="pysips.priors.resolution")
     mock_generator = MagicMock()
     mock_uniform_prior = MagicMock()
     mocker.patch(
@@ -35,6 +57,14 @@ def test_build_prior_uniform_uses_shared_generator(mocker):
 
     assert prior is mock_uniform_prior
     mock_improper.assert_called_once_with(mock_generator)
+    assert len(caplog.records) == 1
+    record = caplog.records[0]
+    assert record.getMessage() == "resolved_prior"
+    assert record.levelno == logging.INFO
+    assert record.original_operators == ["+", "*"]
+    assert record.canonical_operator_ids == [3, 5]
+    assert record.base_prior == "uniform"
+    assert record.corpus == "benchmark"
 
 
 def test_build_prior_bms_uses_benchmark_default(mocker):
@@ -238,7 +268,8 @@ def test_size_calibrated_histogram_selection(mocker, base, histogram_type):
     assert size_prior.call_args.kwargs["corpus_log_hist"] is histogram
 
 
-def test_build_prior_custom_prior_passthrough():
+def test_build_prior_custom_prior_passthrough(caplog):
+    caplog.set_level(logging.INFO, logger="pysips.priors.resolution")
     custom_prior = MagicMock()
     custom_prior.rvs = MagicMock()
     custom_prior.logpdf = MagicMock()
@@ -252,6 +283,11 @@ def test_build_prior_custom_prior_passthrough():
     )
 
     assert prior is custom_prior
+    assert len(caplog.records) == 1
+    record = caplog.records[0]
+    assert record.getMessage() == "resolved_prior"
+    assert record.custom_prior_class == type(custom_prior).__name__
+    assert record.custom_prior_module == type(custom_prior).__module__
 
 
 @pytest.mark.parametrize(
@@ -278,8 +314,8 @@ def test_build_prior_custom_prior_passthrough():
         ),
     ],
 )
-def test_build_prior_rejects_invalid_configs(prior, params, message):
-    with pytest.raises((TypeError, ValueError), match=message):
+def test_build_prior_rejects_invalid_configs(prior, params, message, caplog):
+    with pytest.raises((TypeError, ValueError), match=message) as caught:
         build_prior(
             prior,
             params,
@@ -287,13 +323,16 @@ def test_build_prior_rejects_invalid_configs(prior, params, message):
             x_dim=2,
             bingo_config=_bingo_config(),
         )
+    _assert_resolution_failure(caplog, caught.value, logging.WARNING)
 
 
-def test_build_prior_rejects_invalid_custom_prior():
+def test_build_prior_rejects_invalid_custom_prior(caplog):
     bad_prior = MagicMock(spec=[])
     bad_prior.logpdf = MagicMock()
 
-    with pytest.raises(TypeError, match="Custom prior must have 'rvs' and 'logpdf' methods"):
+    with pytest.raises(
+        TypeError, match="Custom prior must have 'rvs' and 'logpdf' methods"
+    ) as caught:
         build_prior(
             bad_prior,
             None,
@@ -301,3 +340,115 @@ def test_build_prior_rejects_invalid_custom_prior():
             x_dim=2,
             bingo_config=_bingo_config(),
         )
+    _assert_resolution_failure(caplog, caught.value, logging.WARNING)
+
+
+@pytest.mark.parametrize(
+    ("params", "operators", "error_type"),
+    [
+        ([], ["+"], TypeError),
+        (None, ["not_an_operator"], ValueError),
+        (None, None, TypeError),
+        ({"corpus": "benchmark", 1: True, 2: False}, ["+"], ValueError),
+    ],
+)
+def test_build_prior_logs_preparation_failures(
+    params, operators, error_type, mocker, caplog
+):
+    caplog.set_level(logging.INFO, logger="pysips.priors.resolution")
+    construct = mocker.patch(f"{FACTORY_MODULE}._build_builtin_prior")
+
+    with pytest.raises(error_type) as caught:
+        build_prior(
+            "uniform",
+            params,
+            operators=operators,
+            x_dim=2,
+            bingo_config=_bingo_config(),
+        )
+
+    construct.assert_not_called()
+    record = _assert_resolution_failure(caplog, caught.value, logging.WARNING)
+    assert record.requested_prior == "uniform"
+    assert record.x_dim == 2
+    if operators == ["not_an_operator"]:
+        assert record.original_operators == operators
+        assert record.canonical_operator_ids is None
+
+
+@pytest.mark.parametrize(
+    ("contents", "error_type"),
+    [
+        ("{not valid JSON", json.JSONDecodeError),
+        (json.dumps({"metadata": {"corpus": "wrong"}}), ValueError),
+        (None, FileNotFoundError),
+    ],
+    ids=["corrupt-json", "incompatible-metadata", "missing-artifact"],
+)
+def test_build_prior_logs_artifact_failures(
+    contents, error_type, tmp_path, monkeypatch, mocker, caplog
+):
+    caplog.set_level(logging.INFO, logger="pysips.priors.resolution")
+    monkeypatch.setattr("pysips.priors.prebuilt_loader._DATA_DIR", tmp_path)
+    if contents is not None:
+        (tmp_path / "corpus_histogram_benchmark.json").write_text(
+            contents, encoding="utf-8"
+        )
+    construct = mocker.patch(f"{FACTORY_MODULE}.SizeCalibratedPrior")
+
+    with pytest.raises(error_type) as caught:
+        build_prior(
+            "size_calibrated_uniform",
+            None,
+            operators=["*", "+"],
+            x_dim=2,
+            bingo_config=_bingo_config(),
+        )
+
+    construct.assert_not_called()
+    record = _assert_resolution_failure(caplog, caught.value, logging.ERROR)
+    assert record.base_prior == "uniform"
+    assert record.size_calibrated is True
+    assert record.corpus == "benchmark"
+    assert record.original_operators == ["*", "+"]
+    assert record.canonical_operator_ids == [3, 5]
+
+
+@pytest.mark.parametrize("error_type", [TypeError, ValueError, RuntimeError])
+def test_build_prior_preserves_construction_failures(error_type, mocker, caplog):
+    caplog.set_level(logging.INFO, logger="pysips.priors.resolution")
+    error = error_type("construction failed")
+    mocker.patch(f"{FACTORY_MODULE}.build_agraph_generator", return_value=MagicMock())
+    construct = mocker.patch(
+        f"{FACTORY_MODULE}.ImproperUniformPrior", side_effect=error
+    )
+
+    with pytest.raises(error_type) as caught:
+        build_prior(
+            "uniform",
+            None,
+            operators=["+"],
+            x_dim=2,
+            bingo_config=_bingo_config(),
+        )
+
+    assert caught.value is error
+    construct.assert_called_once()
+    _assert_resolution_failure(caplog, error, logging.ERROR)
+
+
+def test_build_prior_logs_unexpected_preparation_failure(mocker, caplog):
+    error = RuntimeError("operator canonicalization failed")
+    mocker.patch(f"{FACTORY_MODULE}._canonicalize_operator_ids", side_effect=error)
+
+    with pytest.raises(RuntimeError) as caught:
+        build_prior(
+            "uniform",
+            None,
+            operators=["+"],
+            x_dim=2,
+            bingo_config=_bingo_config(),
+        )
+
+    assert caught.value is error
+    _assert_resolution_failure(caplog, error, logging.ERROR)

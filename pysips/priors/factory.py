@@ -69,41 +69,48 @@ def build_prior(
     random_state: Optional[int] = None,
 ):
     """Resolve a user-facing prior configuration into a concrete Prior."""
-    params = _normalize_prior_params(prior_params)
-    context = ResolutionContext(
-        original_operators=tuple(operators),
-        canonical_operator_ids=tuple(_canonicalize_operator_ids(operators)),
-        x_dim=x_dim,
-        bingo_config=bingo_config,
-        num_mcmc_samples=num_mcmc_samples,
-        target_ess=target_ess,
-        max_time=max_time,
-        max_equation_evals=max_equation_evals,
-        random_state=random_state,
-    )
+    params = None
+    original_operators = None
+    context = None
+    spec = None
+    validating = True
     try:
+        params = _normalize_prior_params(prior_params)
+        original_operators = tuple(operators)
+        context = ResolutionContext(
+            original_operators=original_operators,
+            canonical_operator_ids=tuple(_canonicalize_operator_ids(original_operators)),
+            x_dim=x_dim,
+            bingo_config=bingo_config,
+            num_mcmc_samples=num_mcmc_samples,
+            target_ess=target_ess,
+            max_time=max_time,
+            max_equation_evals=max_equation_evals,
+            random_state=random_state,
+        )
         if isinstance(prior, str):
             spec = _normalize_builtin_prior(prior, params)
-            resolved_prior = _build_builtin_prior(spec, context)
-            _LOGGER.info("resolved_prior", extra=_log_fields(prior, params, context, spec))
-            return resolved_prior
-
-        _validate_custom_prior(prior)
-        _LOGGER.info("resolved_prior", extra=_log_fields(prior, params, context, None))
-        return prior
-    except (TypeError, ValueError) as exc:
-        _LOGGER.warning(
-            "prior_resolution_failed",
-            extra=_log_fields(prior, params, context, None, exc),
+        else:
+            _validate_custom_prior(prior)
+        validating = False
+        resolved_prior = (
+            _build_builtin_prior(spec, context) if spec is not None else prior
         )
-        raise
     except Exception as exc:
-        _LOGGER.error(
+        config_error = validating and isinstance(exc, (TypeError, ValueError))
+        _LOGGER.log(
+            logging.WARNING if config_error else logging.ERROR,
             "prior_resolution_failed",
-            extra=_log_fields(prior, params, context, None, exc),
-            exc_info=True,
+            extra=_log_fields(
+                prior, params, context, spec, exc,
+                original_operators=original_operators, x_dim=x_dim,
+            ),
+            exc_info=None if config_error else True,
         )
         raise
+
+    _LOGGER.info("resolved_prior", extra=_log_fields(prior, params, context, spec))
+    return resolved_prior
 
 
 def _normalize_prior_params(prior_params) -> dict[str, Any]:
@@ -342,20 +349,30 @@ def _canonicalize_operator_ids(operators: Sequence[Any]) -> list[int]:
 
 def _log_fields(
     prior,
-    params: Mapping[str, Any],
-    context: ResolutionContext,
+    params: Optional[Mapping[str, Any]],
+    context: Optional[ResolutionContext],
     spec: Optional[PriorSpec],
     exc: Optional[Exception] = None,
+    *,
+    original_operators: Optional[tuple[Any, ...]] = None,
+    x_dim: Optional[int] = None,
 ) -> dict[str, Any]:
+    if context is not None:
+        original_operators = context.original_operators
+        x_dim = context.x_dim
     fields = {
         "requested_prior": prior if isinstance(prior, str) else None,
         "base_prior": spec.base_prior_key if spec is not None else None,
         "size_calibrated": spec.size_calibrated if spec is not None else None,
         "corpus": spec.corpus if spec is not None else None,
-        "raw_prior_param_keys": sorted(params),
-        "original_operators": list(context.original_operators),
-        "canonical_operator_ids": list(context.canonical_operator_ids),
-        "x_dim": context.x_dim,
+        "raw_prior_param_keys": sorted(params, key=str) if params is not None else None,
+        "original_operators": (
+            list(original_operators) if original_operators is not None else None
+        ),
+        "canonical_operator_ids": (
+            list(context.canonical_operator_ids) if context is not None else None
+        ),
+        "x_dim": x_dim,
         "katz_n": spec.n if spec is not None else None,
         "katz_fit_if_missing": spec.fit_if_missing if spec is not None else None,
         "floor_log_prob": spec.floor_log_prob if spec is not None else None,
