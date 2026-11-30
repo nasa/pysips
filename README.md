@@ -98,7 +98,8 @@ Number of unique models sampled: 32
   `prior_params={"fit_if_missing": True}` to fit on demand when no
   pre-fit model is available
 - `size_calibrated_uniform`, `size_calibrated_katz`, `size_calibrated_bms`:
-  size-calibrated variants backed by shipped pre-built artifacts (see below)
+  size-calibrated variants backed by shipped pre-built artifacts (see below);
+  expression size is the tree node count (`tree_complexity`)
 
 Common built-in defaults:
 

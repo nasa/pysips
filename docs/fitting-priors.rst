@@ -13,7 +13,9 @@ Install PySIPS, then choose one Base Prior (``uniform``, ``katz``, or ``bms``),
 one Corpus, a non-terminal Bingo operator set, and a positive input dimension.
 The fitter runs with the installed project and declared dependencies, without
 requiring a scheduler.
-Katz scoring is unnormalized; there is no normalization or custom-size option.
+Katz scoring is unnormalized. Expression size is the tree node count
+(``tree_complexity``) of the simplified expression, the same measure used when
+scoring.
 
 The fitter reuses the installed ``corpus_histogram_<corpus>.json`` when present.
 Supply ``--corpus-hist-path PATH`` to select another histogram. If the selected

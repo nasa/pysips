@@ -114,6 +114,18 @@ class TestSizeCalibratedPrior:
         result = prior._logpdf_single(ag)
         assert result == -np.inf
 
+    def test_rejects_size_fn(self):
+        """Size is always tree_complexity; a custom size function is rejected."""
+        from pysips.priors.size_calibrated_prior import SizeCalibratedPrior
+
+        with pytest.raises(TypeError, match="size_fn"):
+            SizeCalibratedPrior(
+                base_prior=None,
+                log_z_k={3: 0.0},
+                corpus_log_hist={3: 0.0},
+                size_fn=lambda agraph: 1,
+            )
+
     def test_logpdf_with_real_base_prior(self):
         """Base prior's logpdf_single is included in the calibrated score."""
         from pysips.priors.size_calibrated_prior import SizeCalibratedPrior

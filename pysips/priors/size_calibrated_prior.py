@@ -11,7 +11,7 @@ so that ``log P = log p_corpus(k) + log P_base(T) - log Z_k``.
 """
 
 from math import inf
-from typing import Callable, Dict, Optional, Union
+from typing import Callable, Dict, Union
 
 from bingo.expressions.agraph import AGraphExpression
 from bingo.expressions.agraph.evolvable import EvolvableExpression
@@ -40,9 +40,11 @@ class SizeCalibratedPrior(SamplablePrior):
     floor_log_prob : float, optional
         Value returned for sizes not present in *corpus_log_hist*.
         Default is ``-inf``.
-    size_fn : callable, optional
-        Maps an AGraph to an integer size.  Default uses
-        ``tree_complexity``.
+
+    Notes
+    -----
+    Expression size is the tree node count (``tree_complexity``), counting
+    repeated references to a shared node each time they occur.
     """
 
     def __init__(
@@ -51,7 +53,6 @@ class SizeCalibratedPrior(SamplablePrior):
         log_z_k: Dict[int, float],
         corpus_log_hist: Union[Dict[int, float], Callable[[int], float]],
         floor_log_prob: float = -inf,
-        size_fn: Optional[Callable[[AGraphExpression], int]] = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -59,13 +60,12 @@ class SizeCalibratedPrior(SamplablePrior):
         self.log_z_k = dict(log_z_k)
         self.corpus_log_hist = corpus_log_hist
         self.floor_log_prob = floor_log_prob
-        self._size_fn = size_fn if size_fn is not None else _default_size_fn
 
     def _logpdf_single(self, agraph: AGraphExpression) -> float:
         if isinstance(agraph, EvolvableExpression):
             agraph = agraph.expression
 
-        k = self._size_fn(agraph)
+        k = _default_size_fn(agraph)
 
         # Corpus term
         if callable(self.corpus_log_hist) and not isinstance(

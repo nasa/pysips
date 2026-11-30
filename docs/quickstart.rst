@@ -94,6 +94,7 @@ Use ``prior`` and ``prior_params`` to select shipped Prior Resolution paths:
   ``"size_calibrated_bms"``: size-calibrated variants backed by shipped
   pre-built artifacts
 
+Expression size is the tree node count (``tree_complexity``).
 Size-calibrated priors use the parametric fit to the corpus size distribution
 by default. Set ``prior_params={"histogram_type": "empirical"}`` to use the
 empirical histogram instead. This selection is also available in the prebuilt
