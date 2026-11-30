@@ -1,0 +1,324 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fitting Size-Calibrated Priors &mdash; PySIPS 0.3.1.dev1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=54fce9ad"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="PySIPS API Documentation" href="api/modules.html" />
+    <link rel="prev" title="PySIPS Tutorial" href="tutorial.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            PySIPS
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart Guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#installation">Installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#basic-usage">Basic Usage</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#expected-output">Expected Output</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#understanding-the-parameters">Understanding the Parameters</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#accessing-results">Accessing Results</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#next-steps">Next Steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="quickstart.html#common-issues">Common Issues</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="tutorial.html">PySIPS Tutorial</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#Table-of-Contents">Table of Contents</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#1.-Basic-Symbolic-Regression">1. Basic Symbolic Regression</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#2.-Multivariate-Regression">2. Multivariate Regression</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#3.-Customizing-Available-Operators">3. Customizing Available Operators</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="tutorial.html#Available-operators:">Available operators:</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#4.-Model-Selection-Strategies">4. Model Selection Strategies</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#5.-Checkpointing-for-Long-Runs">5. Checkpointing for Long Runs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#6.-Hyperparameter-Tuning">6. Hyperparameter Tuning</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#7.-Analyzing-the-Posterior-Distribution">7. Analyzing the Posterior Distribution</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#8.-Choosing-a-Prior">8. Choosing a Prior</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="tutorial.html#Plain-priors">Plain priors</a></li>
+<li class="toctree-l3"><a class="reference internal" href="tutorial.html#Size-calibrated-priors">Size-calibrated priors</a></li>
+<li class="toctree-l3"><a class="reference internal" href="tutorial.html#Fitting-custom-size-calibrated-priors">Fitting custom size-calibrated priors</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#Advanced-Topics">Advanced Topics</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="tutorial.html#Mutation-and-Crossover-Control">Mutation and Crossover Control</a></li>
+<li class="toctree-l3"><a class="reference internal" href="tutorial.html#Expression-Complexity-Control">Expression Complexity Control</a></li>
+<li class="toctree-l3"><a class="reference internal" href="tutorial.html#SMC-Sampling-Control">SMC Sampling Control</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#Best-Practices">Best Practices</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#Troubleshooting">Troubleshooting</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="tutorial.html#Issue:-Fitting-is-too-slow">Issue: Fitting is too slow</a></li>
+<li class="toctree-l3"><a class="reference internal" href="tutorial.html#Issue:-Poor-model-quality">Issue: Poor model quality</a></li>
+<li class="toctree-l3"><a class="reference internal" href="tutorial.html#Issue:-Overfitting">Issue: Overfitting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="tutorial.html#Issue:-Checkpoint-file-corrupted">Issue: Checkpoint file corrupted</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="tutorial.html#Further-Resources">Further Resources</a></li>
+</ul>
+</li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Fitting Size-Calibrated Priors</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#prepared-inputs">Prepared inputs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#minimal-run">Minimal run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#numerical-and-multiprocessing-behavior">Numerical and multiprocessing behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#outputs-and-optional-diagnostics">Outputs and optional diagnostics</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#review-before-promotion">Review before promotion</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api/modules.html">PySIPS API Documentation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/pysips.html">API Reference</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="api/pysips.html#main-components">Main Components</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="api/pysips.html#pysipsregressor">PysipsRegressor</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="api/pysips.html#core-modules">Core Modules</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="api/pysips.html#module-pysips.sampler">Sampler</a></li>
+<li class="toctree-l4"><a class="reference internal" href="api/pysips.html#prior">Prior</a></li>
+<li class="toctree-l4"><a class="reference internal" href="api/pysips.html#module-pysips.metropolis">Metropolis</a></li>
+<li class="toctree-l4"><a class="reference internal" href="api/pysips.html#module-pysips.laplace_nmll">Laplace NMLL</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="api/pysips.html#proposal-mechanisms">Proposal Mechanisms</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="api/pysips.html#module-pysips.mutation_proposal">Mutation Proposal</a></li>
+<li class="toctree-l4"><a class="reference internal" href="api/pysips.html#module-pysips.crossover_proposal">Crossover Proposal</a></li>
+<li class="toctree-l4"><a class="reference internal" href="api/pysips.html#module-pysips.random_choice_proposal">Random Choice Proposal</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="api/modules.html#quick-links">Quick Links</a></li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">PySIPS</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Fitting Size-Calibrated Priors</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/fitting-priors.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="fitting-size-calibrated-priors">
+<h1>Fitting Size-Calibrated Priors<a class="headerlink" href="#fitting-size-calibrated-priors" title="Link to this heading"></a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">pysips-fit-zk</span></code> is the supported fitting interface. It replaces the removed
+<code class="docutils literal notranslate"><span class="pre">fit_size_calibrated_prior()</span></code> Python API and analytical/hybrid/Monte Carlo
+partition estimators. Runtime Prior construction and artifact loading remain
+unchanged.</p>
+<section id="prepared-inputs">
+<h2>Prepared inputs<a class="headerlink" href="#prepared-inputs" title="Link to this heading"></a></h2>
+<p>Install PySIPS, then choose one Base Prior (<code class="docutils literal notranslate"><span class="pre">uniform</span></code>, <code class="docutils literal notranslate"><span class="pre">katz</span></code>, or <code class="docutils literal notranslate"><span class="pre">bms</span></code>),
+one Corpus, a non-terminal Bingo operator set, and a positive input dimension.
+The fitter runs with the installed project and declared dependencies, without
+requiring a scheduler.
+Katz scoring is unnormalized. Expression size is the tree node count
+(<code class="docutils literal notranslate"><span class="pre">tree_complexity</span></code>) of the simplified expression, the same measure used when
+scoring.</p>
+<p>The fitter reuses the installed <code class="docutils literal notranslate"><span class="pre">corpus_histogram_&lt;corpus&gt;.json</span></code> when present.
+Supply <code class="docutils literal notranslate"><span class="pre">--corpus-hist-path</span> <span class="pre">PATH</span></code> to select another histogram. If the selected
+file is missing, the named Corpus is loaded through the existing PySIPS Corpus
+loader and its histogram is generated automatically. Generated histograms are
+written only to the run output directory, not to the missing input path or
+shipped data. Existing files are validated, never silently replaced by a new fit.</p>
+<p>For the default parametric target, production fitting is retained: fit
+lognormal, gamma, exponential, and Weibull candidates with location fixed at
+zero, select by BIC (AIC breaks ties), and normalize evaluated log densities
+over tree sizes 1 through the Corpus maximum. With <code class="docutils literal notranslate"><span class="pre">--corpus-source</span> <span class="pre">empirical</span></code>,
+use observed size frequencies without fitting parametric candidates. An unknown
+or empty Corpus, missing raw Corpus data, or a failed/non-finite parametric fit
+is an explicit error.</p>
+<p>A supplied histogram’s JSON must identify
+<code class="docutils literal notranslate"><span class="pre">metadata.corpus</span></code> and <code class="docutils literal notranslate"><span class="pre">metadata.size_measure</span> <span class="pre">=</span> <span class="pre">&quot;tree_complexity&quot;</span></code>, and have
+<code class="docutils literal notranslate"><span class="pre">parametric.evaluated</span></code> (default) or <code class="docutils literal notranslate"><span class="pre">empirical</span></code> (<code class="docutils literal notranslate"><span class="pre">--corpus-source</span> <span class="pre">empirical</span></code>)
+mapping positive integer size strings to log probabilities. Zero mass may be
+represented by <code class="docutils literal notranslate"><span class="pre">-Infinity</span></code>. Invalid values, empty targets, and size-measure or
+Corpus mismatches fail explicitly. Positive mass is normalized before fitting.</p>
+<p>Katz requires the installed prepared <code class="docutils literal notranslate"><span class="pre">default_katz_n&lt;N&gt;_&lt;corpus&gt;.json</span></code>
+(<code class="docutils literal notranslate"><span class="pre">--katz-n</span></code>, default 2); BMS requires <code class="docutils literal notranslate"><span class="pre">default_bms_&lt;corpus&gt;.json</span></code>. Existing
+PySIPS loaders and construction settings are reused. Missing Base Prior inputs
+are errors, not requests to fit or save a Base Prior automatically.</p>
+</section>
+<section id="minimal-run">
+<h2>Minimal run<a class="headerlink" href="#minimal-run" title="Link to this heading"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pysips-fit-zk<span class="w"> </span>--base-prior<span class="w"> </span>uniform<span class="w"> </span>--corpus<span class="w"> </span>benchmark<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--operators<span class="w"> </span><span class="s1">'+,-,*,/,sin,cos'</span><span class="w"> </span>--x-dim<span class="w"> </span><span class="m">3</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--sample-size<span class="w"> </span><span class="m">1000</span><span class="w"> </span>--sample-splits<span class="w"> </span><span class="m">2</span><span class="w"> </span>--n-iters<span class="w"> </span><span class="m">5</span><span class="w"> </span>--random-state<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--output-dir<span class="w"> </span>./prior-fit-review<span class="w"> </span>--diagnostics
+</pre></div>
+</div>
+<p>The output directory must be new. Existing directories and destinations inside
+the installed runtime data directory are rejected. No generated file is
+automatically promoted. The module entry point is also available:
+<code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pysips.priors.fit_z_k</span> <span class="pre">--help</span></code>.</p>
+<p>This small budget demonstrates usage; it does not certify a production fit.
+<code class="docutils literal notranslate"><span class="pre">--max-complexity</span></code> (default 48) is Bingo’s command-stack bound, not a limit on
+expanded tree node count. It should match the runtime configuration.
+<code class="docutils literal notranslate"><span class="pre">--num-mcmc-samples</span></code> and <code class="docutils literal notranslate"><span class="pre">--target-ess</span></code> control each SMC run.</p>
+</section>
+<section id="numerical-and-multiprocessing-behavior">
+<h2>Numerical and multiprocessing behavior<a class="headerlink" href="#numerical-and-multiprocessing-behavior" title="Link to this heading"></a></h2>
+<p>Each iteration draws from the current Size-Calibrated Prior and measures the
+actual post-simplification <code class="docutils literal notranslate"><span class="pre">tree_complexity</span></code>. <code class="docutils literal notranslate"><span class="pre">--sample-size</span></code> is a total
+per-iteration budget, not a per-worker budget. <code class="docutils literal notranslate"><span class="pre">--sample-splits</span></code> divides it
+across independent spawned SMC runs, including the remainder. Workers exit
+after one sampling run. Counts are pooled before smoothing, KL measurement,
+and one fitting update. No nested multiprocessing or shared sampler checkpoint
+is used.</p>
+<p>The production per-class log-Z update is retained below a fixed boundary: the
+smallest size containing 99% of target mass. Above it, an anchored linear tail
+is adjusted using aggregate tail mass and compensates for movement of its
+anchor. <code class="docutils literal notranslate"><span class="pre">--eta</span></code>, <code class="docutils literal notranslate"><span class="pre">--tail-eta</span></code>, <code class="docutils literal notranslate"><span class="pre">--tail-start-iteration</span></code>,
+<code class="docutils literal notranslate"><span class="pre">--cold-start-slope</span></code>, <code class="docutils literal notranslate"><span class="pre">--initial-tail-slope</span></code>, <code class="docutils literal notranslate"><span class="pre">--count-floor</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">--smoothing</span></code> control these updates. Research-only nonlinear tail choices are
+not included.</p>
+<p>The default cold start is flat: <code class="docutils literal notranslate"><span class="pre">log</span> <span class="pre">Z_k</span> <span class="pre">=</span> <span class="pre">0</span></code> for every target size, with head
+and tail slopes both zero. <code class="docutils literal notranslate"><span class="pre">--cold-start-slope</span></code> changes the head slope and,
+unless overridden, the initial tail slope. <code class="docutils literal notranslate"><span class="pre">--initial-tail-slope</span></code> sets the
+tail slope separately. The initial intercept is zero. Warm starts retain their
+existing head-window or explicit tail initialization.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--sample-size-mult</span></code> grows the budget (<code class="docutils literal notranslate"><span class="pre">--max-sample-size</span></code> caps it).
+<code class="docutils literal notranslate"><span class="pre">--eta-mult</span></code> decays learning rates (<code class="docutils literal notranslate"><span class="pre">--min-eta</span></code> floors them). The tail rate
+does not decay until tail updates begin. Fitting stops at <code class="docutils literal notranslate"><span class="pre">--n-iters</span></code> or when
+the change in sampled KL falls below <code class="docutils literal notranslate"><span class="pre">--tol-kl</span></code> after tail updates begin.
+Budget exhaustion and a KL plateau are recorded separately; neither guarantees
+a good fit. Use <code class="docutils literal notranslate"><span class="pre">--tol-kl</span> <span class="pre">0</span></code> to disable plateau stopping.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--warm-start</span> <span class="pre">PATH</span></code> accepts a compatible partition artifact, checking Corpus,
+Base Prior settings, operators, input dimension, and node-count semantics.
+Missing sizes use the production linear-fill rule; initial tail slope uses a
+head-window fit (<code class="docutils literal notranslate"><span class="pre">--tail-fit-window</span></code>) unless explicitly supplied.
+<code class="docutils literal notranslate"><span class="pre">--extrapolate-to</span></code> extends the fitted linear tail beyond the target support.
+It does not create target probability mass at the additional sizes.</p>
+<p>Sparse target support can produce rejected sampled sizes. Prepare the intended
+support deliberately, or explicitly request production <code class="docutils literal notranslate"><span class="pre">--densify</span></code> behavior:
+add <code class="docutils literal notranslate"><span class="pre">--smoothing</span></code> to each size’s probability weight across the target range
+and renormalize. This changes the target, not just the observed-count smoothing.</p>
+<p>Random seeds are propagated to independent SMC and Bingo RNG streams. Input
+hashes, fitting-code hashes, dependency versions, and settings are recorded.
+Matching seeds alone do not guarantee bit-identical results across versions or
+platforms.</p>
+</section>
+<section id="outputs-and-optional-diagnostics">
+<h2>Outputs and optional diagnostics<a class="headerlink" href="#outputs-and-optional-diagnostics" title="Link to this heading"></a></h2>
+<p>The compact <code class="docutils literal notranslate"><span class="pre">z_k_&lt;family&gt;_&lt;corpus&gt;_x&lt;dim&gt;_ops&lt;ids&gt;.json</span></code> contains <code class="docutils literal notranslate"><span class="pre">log_z_k</span></code>
+and configuration/provenance metadata required to interpret the fit. It has no
+per-iteration tables, counts, or plots. A companion
+<code class="docutils literal notranslate"><span class="pre">corpus_histogram_&lt;corpus&gt;.json</span></code> records the exact normalized target used.
+When a missing histogram was generated, it also retains Corpus counts, empirical
+frequencies, and (for parametric targets) candidate fits. Otherwise the companion
+contains only the selected representation. Use the same <code class="docutils literal notranslate"><span class="pre">histogram_type</span></code> as
+the fit when loading the generated pair.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--diagnostics</span></code> writes <code class="docutils literal notranslate"><span class="pre">diagnostics.json</span></code> after every completed iteration.
+It records schedules, KL, head/tail movement, log-Z trajectories, and pooled
+raw size counts, including the most recent draw. <code class="docutils literal notranslate"><span class="pre">--plots</span></code> implies diagnostics
+and updates <code class="docutils literal notranslate"><span class="pre">diagnostics.png</span></code> during fitting:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'pysips[fitting-plots]'</span>
+pysips-fit-zk<span class="w"> </span>...<span class="w"> </span>--plots
+</pre></div>
+</div>
+<p>Plots include convergence metrics, log-Z trajectories, and sampled-versus-target
+size probabilities. No extra sampling is performed. The latest draw and its KL
+belong to the prior <em>before</em> that iteration’s update, not an independent
+validation of the final artifact; the sampling panel is labeled accordingly.
+Diagnostics are separate from the compact runtime artifact.</p>
+<p>Fitting failures produce a nonzero exit status and do not publish a final
+partition artifact. Diagnostics from completed iterations remain available.</p>
+</section>
+<section id="review-before-promotion">
+<h2>Review before promotion<a class="headerlink" href="#review-before-promotion" title="Link to this heading"></a></h2>
+<p>Inspect completion status, sampled KL, target support, tail mass/slope, and
+sampling settings. A positive tail slope is reported for review, not silently
+clamped. Use adequate budgets and independent validation before approving a
+production fit; CI exercises only tiny controlled runs.</p>
+<p>After approval, deliberately copy the compact partition artifact and matching
+histogram into the runtime prior-data directory. Keep diagnostics separately
+for review/provenance. Do not overwrite an existing Corpus histogram without
+reviewing its effect on every configuration that uses that Corpus. The loader
+validates canonical family/operator naming, dimension, Corpus, and Base Prior
+settings. Shipped runtime artifacts are not changed by fitting.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="tutorial.html" class="btn btn-neutral float-left" title="PySIPS Tutorial" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="api/modules.html" class="btn btn-neutral float-right" title="PySIPS API Documentation" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, United States Government as represented by the Administrator of the National Aeronautics and Space Administration.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
