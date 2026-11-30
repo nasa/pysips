@@ -56,6 +56,22 @@ new commit, such as the merge commit on `main`, instead.
 3. Tag and push: `git tag 1.2.0rc1 && git push origin 1.2.0rc1`.
 4. Watch the `Publish Python 🐍 distribution 📦 to PyPI` run. Afterwards,
    edit the GitHub Release notes.
+5. Verify the published release from PyPI in a clean environment outside the
+   checkout, against the checksums attached to the GitHub Release:
+
+   ```bash
+   git fetch origin --tags
+   gh release download 1.2.0rc1 --pattern SHA256SUMS --dir /tmp/rel  # or download it from the release page
+   PYTHON=python3.11 ci/verify_published_release.sh 1.2.0rc1 /tmp/rel/SHA256SUMS
+   PYTHON=python3.11 MINIMUM=1 ci/verify_published_release.sh 1.2.0rc1 /tmp/rel/SHA256SUMS
+   ```
+
+   The script installs the exact version from pypi.org without using the
+   pip cache. It runs the tagged commit's full test suite against the
+   installed package (no skips, no checkout imports), the README regressor
+   example, a size-calibrated Prior fit, and `pysips-fit-zk --help`. It
+   writes an `evidence.md` file recording the version, commit, file hashes,
+   and environment.
 
 ## Partial-publication recovery
 
