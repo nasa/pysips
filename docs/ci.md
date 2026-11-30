@@ -22,6 +22,7 @@ names: renaming a job renames its check.
 | `Tests (Python 3.11)` … `Tests (Python 3.14)` | Full test suite, editable install, latest published dependencies. |
 | `Tests (minimum dependencies)` | Full test suite on Python 3.11 with `bingo-nasa==0.6.0rc3` and `smcpy==0.1.17`. |
 | `Lint (Python 3.11)` … `Lint (Python 3.14)` | `pylint pysips --fail-under=10`. |
+| `CI script tests` | `pytest ci/tests/`: rehearses release-gate acceptance and rejection paths (tag format, lineage, version match) without uploading. |
 | `Build distributions` | Builds the sdist and a wheel from that sdist using tracked files only, runs `twine check --strict`, checks resources are included, and uploads the tested distributions. |
 | `Installed package (Python 3.11)` … `Installed package (Python 3.14)`, `Installed package (minimum dependencies)` | Installs the built wheel with published dependencies in a fresh virtual environment. Runs the full test suite from outside the checkout, including every advertised built-in Prior configuration in `tests/integration/test_shipped_prior_configurations.py`, then runs the `pysips-fit-zk` CLI. |
 | `Documentation` | Sphinx HTML build. |
@@ -57,7 +58,8 @@ appear with the caller's job prefix, for example
 
 The installed-package jobs test those exact files. Callers get the artifact
 name from the `dist-artifact` output of the reusable workflow, so they can
-publish the same files without rebuilding (see `.github/workflows/pypi.yml`).
+publish the same files without rebuilding (see `.github/workflows/pypi.yml`
+and `releasing.md`).
 For pull requests, the commit is GitHub's merge commit for the PR.
 
 The `Documentation` job uploads the built HTML as the `documentation`
@@ -93,6 +95,9 @@ python -m venv /tmp/pysips-venv
 /tmp/pysips-venv/bin/pip check
 env -u PYTHONPATH /tmp/pysips-venv/bin/python ci/run_installed_tests.py --checkout . tests/
 /tmp/pysips-venv/bin/pysips-fit-zk --help
+
+# Release gate rehearsal tests
+pytest ci/tests/
 
 # Documentation
 pip install -r docs/requirements.txt
