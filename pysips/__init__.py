@@ -50,4 +50,5 @@ EXTENT PERMITTED BY LAW.  RECIPIENT'S SOLE REMEDY FOR ANY SUCH MATTER SHALL BE T
 UNILATERAL TERMINATION OF THIS AGREEMENT.
 """
 
+from .diagnostics import SamplingDiagnostics
 from .regressor import PysipsRegressor

@@ -87,6 +87,7 @@ class Metropolis(VectorMCMC):
             [[self._equ_proposal(xi)] for xi in x.flatten()]
         )
         self._is_multiprocess = multiprocess
+        self.last_acceptance_rates = []
 
     def smc_metropolis(self, inputs, num_samples, cov=None, log_likes=None):
         """
@@ -95,18 +96,26 @@ class Metropolis(VectorMCMC):
         model : AGraph
             model at which Markov chain initiates
         num_samples : int
-            number of samples in the chain; includes burnin
+            number of MCMC Iterations in the chain; includes burnin
         log_likes : array-like, optional
             Cached log likelihoods of ``inputs``; evaluated when not provided.
+
+        Notes
+        -----
+        The Acceptance Rate of each MCMC Iteration is stored in
+        ``last_acceptance_rates``, replacing those of the previous call.
         """
         log_priors, log_like = self._initialize_probabilities(inputs, log_likes)
 
+        acceptance_rates = []
         for _ in range(num_samples):
 
-            inputs, log_like, log_priors, _ = self._perform_mcmc_step(
+            inputs, log_like, log_priors, rejected = self._perform_mcmc_step(
                 inputs, None, log_like, log_priors
             )
+            acceptance_rates.append(1.0 - float(np.mean(rejected)))
 
+        self.last_acceptance_rates = acceptance_rates
         self._equ_proposal.update(gene_pool=inputs.flatten())
 
         return inputs, log_like

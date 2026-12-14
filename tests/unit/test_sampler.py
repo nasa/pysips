@@ -1,7 +1,16 @@
+import pickle
+
 import numpy as np
 import pytest
 
-from pysips.sampler import sample, run_smc
+from pysips.diagnostics import SamplingDiagnostics
+from pysips.sampler import (
+    _DiagnosticMutator,
+    _read_checkpoint_step_attrs,
+    _SingleStepStorage,
+    sample,
+    run_smc,
+)
 
 IMPORTMODULE = sample.__module__
 PRIORMODULE = "pysips.priors.improper_uniform_prior"
@@ -168,7 +177,7 @@ class TestRunSMC:
         dummy_step = mocker.Mock(params=dummy_params, log_likes=dummy_log_likes)
         mock_sampler_instance.sample.return_value = (mocker.Mock(), None)
         mock_sampler_instance.step = dummy_step
-        mock_sampler_instance.phi_sequence = [0, 0.5, 1]
+        inner_mutator = mock_sampler_instance._mutator
 
         likelihood = mocker.Mock(side_effect=lambda x: x * 10)
 
@@ -176,7 +185,7 @@ class TestRunSMC:
         prior = "prior"
         kwargs = {"num_particles": 3, "num_mcmc_samples": 4}
 
-        models, likelihoods, phis = sample(
+        models, likelihoods, diagnostics = sample(
             likelihood,
             proposal,
             prior,
@@ -202,7 +211,8 @@ class TestRunSMC:
 
         mock_sampler_instance.sample.assert_called_once_with(**kwargs)
 
-        assert mock_sampler_instance._mutator._compute_cov is False
+        assert inner_mutator._compute_cov is False
+        assert isinstance(mock_sampler_instance._mutator, _DiagnosticMutator)
 
         expected_models = dummy_params[:, 0].tolist()
         assert models == expected_models
@@ -210,8 +220,62 @@ class TestRunSMC:
         expected_likelihoods = dummy_log_likes.ravel().tolist()
         assert likelihoods == expected_likelihoods
 
-        expected_phis = [0, 0.5, 1]
-        assert phis == expected_phis
+        # the mocked sampler saves no steps, so diagnostics are empty
+        assert isinstance(diagnostics, SamplingDiagnostics)
+        assert diagnostics.phis.shape == (0,)
+        assert diagnostics.mutation_ratios.shape == (0,)
+        assert diagnostics.acceptance_rates.shape == (0, 4)
+
+
+class TestDiagnosticsRecording:
+    def test_diagnostic_mutator_adds_acceptance_rates_to_attrs(self, mocker):
+        new_particles = mocker.Mock(attrs={"phi": 0.5, "mutation_ratio": 0.2})
+        inner = mocker.Mock()
+        inner.mutate.return_value = new_particles
+        mcmc = mocker.Mock(last_acceptance_rates=[0.1, 0.3])
+
+        result = _DiagnosticMutator(inner, mcmc).mutate("particles", 2)
+
+        inner.mutate.assert_called_once_with("particles", 2)
+        assert result is new_particles
+        assert result.attrs == {
+            "phi": 0.5,
+            "mutation_ratio": 0.2,
+            "acceptance_rates": [0.1, 0.3],
+        }
+
+    def test_single_step_storage_keeps_attrs_of_every_step(self, mocker):
+        storage = _SingleStepStorage()
+        steps = [
+            mocker.Mock(attrs={"phi": 0, "mutation_ratio": 0}),
+            mocker.Mock(
+                attrs={"phi": 1, "mutation_ratio": 0.5, "acceptance_rates": [0.4]}
+            ),
+        ]
+        for step in steps:
+            storage.save_step(step)
+
+        assert len(storage) == 1
+        assert storage[-1] is steps[-1]
+        assert storage.step_attrs == [step.attrs for step in steps]
+
+    def test_read_checkpoint_step_attrs_streams_all_steps(self, tmp_path):
+        checkpoint = tmp_path / "run.pkl"
+        attrs = [
+            {"phi": 0, "mutation_ratio": 0},
+            {"phi": 0.3, "mutation_ratio": 0.6, "acceptance_rates": [0.5, 0.25]},
+            {"phi": 1.0, "mutation_ratio": 0.4, "acceptance_rates": [0.2, 0.1]},
+        ]
+        with open(checkpoint, "wb") as file:
+            for step_attrs in attrs:
+                pickle.dump(_PickleableStep(step_attrs), file)
+
+        assert _read_checkpoint_step_attrs(checkpoint) == attrs
+
+
+class _PickleableStep:
+    def __init__(self, attrs):
+        self.attrs = attrs
 
 
 class TestSampleLimits:

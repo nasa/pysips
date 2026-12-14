@@ -49,13 +49,17 @@ new commit, such as the merge commit on `main`, instead.
 ## Releasing
 
 1. Merge the release content through a reviewed PR so all required checks
-   pass on `develop` (candidate) or `main` (final).
+   pass on `develop` (candidate) or `main` (final). For a final release, that
+   PR also finalizes `CHANGELOG.md`: rename `## [Unreleased]` to
+   `## [X.Y.Z] - YYYY-MM-DD` and add a new empty `## [Unreleased]` section
+   above it. RCs leave the changelog under `[Unreleased]`.
 2. Check out the exact merged commit and confirm it is on the right branch:
    `git fetch origin && git merge-base --is-ancestor HEAD origin/main`
    (use `origin/develop` for an RC).
 3. Tag and push: `git tag 1.2.0rc1 && git push origin 1.2.0rc1`.
 4. Watch the `Publish Python 🐍 distribution 📦 to PyPI` run. Afterwards,
-   edit the GitHub Release notes.
+   edit the GitHub Release notes. Paste in the release's `CHANGELOG.md`
+   section (or the current `[Unreleased]` section for an RC).
 5. Verify the published release from PyPI in a clean environment outside the
    checkout, against the checksums attached to the GitHub Release:
 

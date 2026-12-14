@@ -45,9 +45,12 @@ def run_pysips(max_time=None):
     y_pred = regressor.predict(X)
     print(f"Discovered expression: {expression}")
     print(f"R² score: {r2_score(y, y_pred):.4f}")
-    print(f"Number of steps: {len(regressor.phis_)-1}")
-    print(f"Phi sequence: {regressor.phis_}")
-    return regressor.phis_, regressor.likelihoods_
+    diagnostics = regressor.diagnostics_
+    print(f"Number of steps: {len(diagnostics.phis)}")
+    print(f"Phi sequence: {diagnostics.phis}")
+    print(f"Mutation ratios: {diagnostics.mutation_ratios}")
+    print(f"Mean acceptance rates: {diagnostics.acceptance_rates.mean(axis=1)}")
+    return diagnostics, regressor.likelihoods_
 
 
 def main():

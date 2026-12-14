@@ -140,7 +140,7 @@ def test_basic_end_to_end_improper_uniform_prior(
     generator, likelihood, proposal, config
 ):
     prior = ImproperUniformPrior(generator)
-    models, likelihoods, phis = sample(
+    models, likelihoods, diagnostics = sample(
         likelihood,
         proposal,
         prior,
@@ -161,7 +161,7 @@ def test_basic_end_to_end_bms_prior(likelihood, proposal, test_data, config):
         x_dim=X.shape[1],
         max_complexity=config["max_complexity"],
     )
-    models, likelihoods, phis = sample(
+    models, likelihoods, diagnostics = sample(
         likelihood,
         proposal,
         prior,
