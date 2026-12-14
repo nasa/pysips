@@ -10,6 +10,8 @@ how the section is finalized at release time.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
 ### Added
 
 - Sampling Diagnostics: `pysips.SamplingDiagnostics` records, for each SMC
