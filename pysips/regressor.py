@@ -91,6 +91,10 @@ Usage Example
 >>> # Get all sampled models
 >>> models, likelihoods = regressor.get_models()
 >>>
+>>> # Inspect Sampling Diagnostics (one entry per SMC step)
+>>> phis = regressor.diagnostics_.phis
+>>> mean_acceptance = regressor.diagnostics_.acceptance_rates.mean(axis=1)
+>>>
 >>> # For hyperparameter tuning, disable progress bar
 >>> regressor_quiet = PysipsRegressor(
 ...     operators=['+', '*'],
@@ -304,6 +308,20 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
         Whether to display a progress bar during fitting. When False, the
         progress bar will be hidden, which is useful for hyperparameter
         tuning or when running multiple fits in parallel.
+
+    Attributes
+    ----------
+    models_ : list
+        Expressions in the final SMC population.
+    likelihoods_ : list
+        Log-likelihood of each expression in ``models_``.
+    diagnostics_ : SamplingDiagnostics
+        Per-SMC-Step phi, Mutation Ratio, and Acceptance Rates of the fit.
+        See :class:`pysips.diagnostics.SamplingDiagnostics`.
+    best_model_ : AGraph
+        Expression selected according to ``model_selection``.
+    best_likelihood_ : float
+        Log-likelihood of ``best_model_``.
     """
 
     def __init__(
@@ -382,7 +400,7 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
         self.n_features_in_ = None
         self.models_ = None
         self.likelihoods_ = None
-        self.phis_ = None
+        self.diagnostics_ = None
         self.best_model_ = None
         self.best_likelihood_ = None
 
@@ -439,7 +457,7 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
         )
 
         # Run sampling
-        models, likelihoods, phis = sample(
+        models, likelihoods, diagnostics = sample(
             likelihood,
             proposal,
             prior,
@@ -458,7 +476,7 @@ class PysipsRegressor(BaseEstimator, RegressorMixin):
         # Save the models and their likelihoods
         self.models_ = models
         self.likelihoods_ = likelihoods
-        self.phis_ = phis
+        self.diagnostics_ = diagnostics
 
         # Select the best model
         if self.model_selection == "max_nml":

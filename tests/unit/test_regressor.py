@@ -49,7 +49,8 @@ def mock_external_components(mocker: MockerFixture):
     mock_model = MagicMock()
     mock_model.__str__.return_value = "2*X_0"
     mock_likelihoods = np.array([0.9])
-    mock_sample.return_value = ([mock_model], mock_likelihoods, [0.5])
+    mock_diagnostics = MagicMock(name="diagnostics")
+    mock_sample.return_value = ([mock_model], mock_likelihoods, mock_diagnostics)
 
     return {
         "component_gen": mock_component_gen,
@@ -60,6 +61,7 @@ def mock_external_components(mocker: MockerFixture):
         "random_choice_proposal": mock_random_choice_proposal,
         "sample": mock_sample,
         "model": mock_model,
+        "diagnostics": mock_diagnostics,
     }
 
 
@@ -97,6 +99,7 @@ def test_fit(sample_data, mock_external_components):
     assert regressor.models_ == [mock_model]
     assert np.array_equal(regressor.likelihoods_, np.array([0.9]))
     assert regressor.best_model_ == mock_model
+    assert regressor.diagnostics_ is mock_external_components["diagnostics"]
 
     # Verify n_features_in_ is set correctly
     assert regressor.n_features_in_ == X.shape[1]

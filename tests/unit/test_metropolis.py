@@ -81,7 +81,9 @@ def test_smc_metropolis(mocker, metropolis):
     mocker.patch.object(
         metropolis,
         "_perform_mcmc_step",
-        side_effect=lambda inputs, a, b, c: (inputs, b, None, None),
+        side_effect=lambda inputs, a, b, c: (
+            inputs, b, None, np.zeros((len(inputs), 1), dtype=bool)
+        ),
     )
 
     update_spy = mocker.spy(metropolis._equ_proposal, "update")
@@ -113,7 +115,9 @@ def test_smc_metropolis_forwards_cached_log_likes(mocker, metropolis):
     mocker.patch.object(
         metropolis,
         "_perform_mcmc_step",
-        side_effect=lambda inputs, a, b, c: (inputs, b, None, None),
+        side_effect=lambda inputs, a, b, c: (
+            inputs, b, None, np.zeros((len(inputs), 1), dtype=bool)
+        ),
     )
 
     _, out_log_like = metropolis.smc_metropolis(inputs, 1, None, log_likes)
@@ -132,7 +136,9 @@ def test_smc_metropolis_evaluates_log_likes_when_not_cached(mocker, metropolis):
     mocker.patch.object(
         metropolis,
         "_perform_mcmc_step",
-        side_effect=lambda inputs, a, b, c: (inputs, b, None, None),
+        side_effect=lambda inputs, a, b, c: (
+            inputs, b, None, np.zeros((len(inputs), 1), dtype=bool)
+        ),
     )
 
     metropolis.smc_metropolis(inputs, 1, None)
@@ -149,3 +155,51 @@ def test_proposal_applies_equ_proposal_elementwise():
 
     expected = np.c_[[2.0, 4.0]]
     np.testing.assert_array_equal(result, expected)
+
+
+def test_smc_metropolis_records_acceptance_rate_per_mcmc_iteration(
+    mocker, metropolis
+):
+    inputs = np.array([[DummyGraph(i)] for i in range(4)], dtype=object)
+    rejections = iter(
+        [
+            np.array([[False], [False], [False], [False]]),
+            np.array([[True], [False], [True], [False]]),
+            np.array([[True], [True], [True], [True]]),
+        ]
+    )
+    mocker.patch.object(
+        metropolis,
+        "_initialize_probabilities",
+        return_value=(np.zeros((4, 1)), np.zeros((4, 1))),
+    )
+    mocker.patch.object(
+        metropolis,
+        "_perform_mcmc_step",
+        side_effect=lambda inputs, a, b, c: (inputs, b, c, next(rejections)),
+    )
+
+    metropolis.smc_metropolis(inputs, 3)
+
+    assert metropolis.last_acceptance_rates == [1.0, 0.5, 0.0]
+
+
+def test_smc_metropolis_replaces_acceptance_rates_each_call(mocker, metropolis):
+    inputs = np.array([[DummyGraph(1)], [DummyGraph(2)]], dtype=object)
+    mocker.patch.object(
+        metropolis,
+        "_initialize_probabilities",
+        return_value=(np.zeros((2, 1)), np.zeros((2, 1))),
+    )
+    mocker.patch.object(
+        metropolis,
+        "_perform_mcmc_step",
+        side_effect=lambda inputs, a, b, c: (
+            inputs, b, c, np.array([[True], [False]])
+        ),
+    )
+
+    metropolis.smc_metropolis(inputs, 2)
+    metropolis.smc_metropolis(inputs, 1)
+
+    assert metropolis.last_acceptance_rates == [0.5]

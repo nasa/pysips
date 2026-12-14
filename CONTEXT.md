@@ -44,6 +44,28 @@ _Avoid_: environment, config blob
 The internal, immutable set of bingo expression-generation and proposal-construction settings used during Prior Resolution and sampling setup.
 _Avoid_: runtime kwargs, bingo params dict
 
+### Sampling
+
+**SMC Step**:
+One tempering increment of Sequential Monte Carlo at a single phi value, consisting of reweighting, resampling, and mutating the particle population.
+_Avoid_: iteration, generation
+
+**MCMC Iteration**:
+One Metropolis proposal and accept/reject decision applied to every particle within an SMC Step; an SMC Step contains `num_mcmc_samples` MCMC Iterations.
+_Avoid_: MCMC step, MCMC sample, sweep
+
+**Acceptance Rate**:
+The fraction of particles whose proposal was accepted in one MCMC Iteration.
+_Avoid_: acceptance ratio, mutation ratio
+
+**Mutation Ratio**:
+The fraction of particles that changed at least once during an SMC Step's mutation phase.
+_Avoid_: acceptance ratio, acceptance rate
+
+**Sampling Diagnostics**:
+The per-SMC-Step record of phi, Mutation Ratio, and Acceptance Rates produced by a fit.
+_Avoid_: stats, metrics, run info
+
 ## Example Dialogue
 
 Dev: For this run, are we using a Prior directly or constructing one from Prebuilt Prior Artifacts?

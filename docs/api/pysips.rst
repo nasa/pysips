@@ -30,6 +30,14 @@ Sampler
    :undoc-members:
    :show-inheritance:
 
+Sampling Diagnostics
+~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: pysips.diagnostics
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 Prior
 ~~~~~
 
